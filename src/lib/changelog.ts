@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '3.0.0';
 export const SEEN_VERSION_KEY = 'madar_seen_version';
 
 export interface ChangelogEntry {
@@ -12,6 +12,29 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '3.0.0',
+    dateFa: '۲۷ آذر ۱۴۰۵',
+    dateEn: 'Dec 18, 2026',
+    titleFa: 'بازطراحی جامع: امروز هوشمند، تقویم حرارتی، واگرد و آرشیو',
+    titleEn: 'Major Upgrade: Smart Today, Heatmap, Undo & Archive',
+    itemsFa: [
+      'تفکیک هوشمند تب امروز به بخش‌های عقب‌افتاده، امروز، انجام‌شده امروز و آینده همراه با حلقه پیشرفت امروز و انتقال سریع به فردا/امروز.',
+      'جستجوی زنده، تب‌های فعال / تکمیل‌شده / آرشیو، بازگردانی اهداف و اسپرینت‌ها، نمایش زمان‌بندی اسپرینت و مخفی‌سازی اختیاری انجام‌شده‌ها.',
+      'ویرایش و حذف یکجای تسک‌های باقی‌مانده یک سری تکراری، به‌همراه یادداشت کوتاه قابل باز شدن روی تسک و توضیح اسپرینت.',
+      'اعلان واگرد (Undo) ۵ ثانیه‌ای پس از انجام، انتقال، آرشیو یا حذف تسک.',
+      'تقویم حرارتی ۱۲ هفته‌ای، نمودار ۷ و ۳۰ روزه XP، نرخ انجام به‌موقع، مقایسه با هفته قبل و فهرست آخرین فعالیت‌ها.',
+      'خروجی کامل JSON و جدول تسک‌ها با فرمت CSV سازگار با Excel، به‌همراه انتخاب فشردگی نمایش (معمولی / فشرده) و کنتراست بالاتر.',
+    ],
+    itemsEn: [
+      'Smart Today view split into Overdue, Today, Done Today, and collapsible Upcoming with a Today Progress Ring and quick postpone/rescue actions.',
+      'Live search, Active / Completed / Archive tabs, restore flows, sprint time pacing, and optional hide-completed & auto-collapse controls.',
+      'Batch edit or delete remaining tasks in any recurring series, plus expandable short notes on tasks and sprint descriptions.',
+      '5-second floating Undo toast after completing, postponing, archiving, or deleting tasks.',
+      '12-week activity heatmap, 7d/30d XP chart toggle, on-time rate, week-over-week comparison, and recent activity feed.',
+      'Client-side JSON backup and Excel-ready UTF-8 CSV export, Comfortable/Compact list density switch, and higher-contrast glass styling.',
+    ],
+  },
   {
     version: '2.1.0',
     dateFa: '۲۷ آذر ۱۴۰۵',

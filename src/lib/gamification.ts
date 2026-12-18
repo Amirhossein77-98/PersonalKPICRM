@@ -1,4 +1,4 @@
-import { addDays, todayDateKey } from './calendar';
+import { addDays, diffDays, todayDateKey } from './calendar';
 import type { Goal, Sprint, TaskDifficulty, TaskItem } from './types';
 
 export const DIFFICULTY_XP: Record<TaskDifficulty, number> = {
@@ -133,6 +133,12 @@ export interface BadgeStatus {
   progressTextEn: string;
 }
 
+export interface ActivityDay {
+  dateKey: string;
+  xp: number;
+  count: number;
+}
+
 export interface GamificationStats {
   totalXp: number;
   taskXp: number;
@@ -147,8 +153,38 @@ export interface GamificationStats {
   totalGoals: number;
   streak: number;
   completedToday: number;
-  dailyActivity: Array<{ dateKey: string; xp: number; count: number }>;
+  onTimeRate: number;
+  thisWeekXp: number;
+  lastWeekXp: number;
+  dailyActivity: ActivityDay[];
+  activity30d: ActivityDay[];
+  heatmapDays: ActivityDay[];
+  recentCompleted: TaskItem[];
   badges: BadgeStatus[];
+}
+
+export function getSprintTimePace(sprint: Sprint, todayKey = todayDateKey()): {
+  elapsedDays: number;
+  totalDays: number;
+  expectedPct: number;
+  isEnded: boolean;
+  isUpcoming: boolean;
+} {
+  const totalDays = Math.max(1, diffDays(sprint.startDate, sprint.endDate) + 1);
+  if (todayKey < sprint.startDate) {
+    return { elapsedDays: 0, totalDays, expectedPct: 0, isEnded: false, isUpcoming: true };
+  }
+  if (todayKey > sprint.endDate) {
+    return { elapsedDays: totalDays, totalDays, expectedPct: 100, isEnded: true, isUpcoming: false };
+  }
+  const elapsedDays = Math.max(1, Math.min(totalDays, diffDays(sprint.startDate, todayKey) + 1));
+  return {
+    elapsedDays,
+    totalDays,
+    expectedPct: Math.min(100, Math.round((elapsedDays / totalDays) * 100)),
+    isEnded: false,
+    isUpcoming: false,
+  };
 }
 
 export function computeTaskStreak(tasks: TaskItem[]): number {
@@ -200,16 +236,51 @@ export function computeGamificationStats(
   const today = todayDateKey();
   const completedToday = doneTasks.filter((t) => t.completedDate === today).length;
 
-  const dailyActivity: Array<{ dateKey: string; xp: number; count: number }> = [];
-  for (let i = -6; i <= 0; i++) {
-    const dk = addDays(today, i);
-    const dayTasks = doneTasks.filter((t) => t.completedDate === dk);
-    dailyActivity.push({
-      dateKey: dk,
-      count: dayTasks.length,
-      xp: dayTasks.reduce((acc, t) => acc + (t.xp || 20), 0),
+  const byDate = new Map<string, { xp: number; count: number }>();
+  for (const tk of doneTasks) {
+    if (!tk.completedDate) continue;
+    const prev = byDate.get(tk.completedDate) || { xp: 0, count: 0 };
+    byDate.set(tk.completedDate, {
+      xp: prev.xp + (tk.xp || DIFFICULTY_XP[tk.difficulty] || 20),
+      count: prev.count + 1,
     });
   }
+
+  const dailyActivity: ActivityDay[] = [];
+  for (let i = -6; i <= 0; i++) {
+    const dk = addDays(today, i);
+    const val = byDate.get(dk) || { xp: 0, count: 0 };
+    dailyActivity.push({ dateKey: dk, xp: val.xp, count: val.count });
+  }
+
+  const activity30d: ActivityDay[] = [];
+  for (let i = -29; i <= 0; i++) {
+    const dk = addDays(today, i);
+    const val = byDate.get(dk) || { xp: 0, count: 0 };
+    activity30d.push({ dateKey: dk, xp: val.xp, count: val.count });
+  }
+
+  const heatmapDays: ActivityDay[] = [];
+  for (let i = -83; i <= 0; i++) {
+    const dk = addDays(today, i);
+    const val = byDate.get(dk) || { xp: 0, count: 0 };
+    heatmapDays.push({ dateKey: dk, xp: val.xp, count: val.count });
+  }
+
+  const thisWeekXp = dailyActivity.reduce((a, d) => a + d.xp, 0);
+  let lastWeekXp = 0;
+  for (let i = -13; i <= -7; i++) {
+    lastWeekXp += byDate.get(addDays(today, i))?.xp || 0;
+  }
+
+  const datedDone = doneTasks.filter((t) => t.completedDate && t.dueDate);
+  const onTimeCount = datedDone.filter((t) => t.completedDate <= t.dueDate).length;
+  const onTimeRate = datedDone.length > 0 ? Math.round((onTimeCount / datedDone.length) * 100) : 100;
+
+  const recentCompleted = [...doneTasks]
+    .filter((t) => t.completedDate)
+    .sort((a, b) => b.completedDate.localeCompare(a.completedDate))
+    .slice(0, 12);
 
   const badges: BadgeStatus[] = [
     {
@@ -316,7 +387,13 @@ export function computeGamificationStats(
     totalGoals: activeGoals.length,
     streak,
     completedToday,
+    onTimeRate,
+    thisWeekXp,
+    lastWeekXp,
     dailyActivity,
+    activity30d,
+    heatmapDays,
+    recentCompleted,
     badges,
   };
 }

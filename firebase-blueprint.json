@@ -147,6 +147,52 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "label", "addedBy", "createdAt"]
+    },
+    "Sprint": {
+      "title": "Sprint",
+      "description": "Time-boxed execution phase inside a Goal.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "goalId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "order": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "goalId", "title", "description", "startDate", "endDate", "order", "status", "isSample", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Actionable task inside a Sprint with optional recurring seriesId.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "goalId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sprintId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seriesId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 400 },
+        "kind": { "type": "string", "enum": ["check", "progress"] },
+        "targetValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "unitLabel": { "type": "string", "maxLength": 24 },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "xp": { "type": "number" },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "completed": { "type": "boolean" },
+        "completedDate": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "goalId", "sprintId", "title", "note", "kind", "targetValue", "currentValue", "unitLabel", "difficulty", "xp", "dueDate", "completed", "completedDate", "status", "isSample", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -177,6 +223,14 @@
     "/users/{uid}/links/{linkId}": {
       "schema": { "$ref": "#/entities/EntityLink" },
       "description": "Weighted cross-category links between goals, targets, and KPIs."
+    },
+    "/users/{uid}/sprints/{sprintId}": {
+      "schema": { "$ref": "#/entities/Sprint" },
+      "description": "Time-boxed execution phases belonging to a goal."
+    },
+    "/users/{uid}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Actionable tasks belonging to a sprint, optionally linked by seriesId."
     },
     "/allowlist/{emailKey}": {
       "schema": { "$ref": "#/entities/AllowlistEntry" },

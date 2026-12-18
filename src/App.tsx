@@ -5,6 +5,7 @@ import { AppShell } from './components/layout/AppShell';
 import { ChangelogModal, PWAUpdatePrompt } from './components/pwa/UpdateAndChangelog';
 import { CelebrationBurst } from './components/ui/CelebrationBurst';
 import { AppErrorBoundary, BrandMark, ToastStack } from './components/ui/Primitives';
+import { UndoToast } from './components/ui/UndoToast';
 import { AccessRestrictedView } from './components/views/AccessRestrictedView';
 import { ProgressView } from './components/views/ProgressView';
 import { SettingsView } from './components/views/SettingsView';
@@ -25,7 +26,7 @@ const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
   const { user } = useAuth();
   const { lang, theme, toggleTheme, toggleLang, setLang } = usePreferences();
   const { goals, toasts, dismissToast, savePreferencesRemote } = useWorkspace();
-  const { sprints, celebration, dismissCelebration } = useGoalTree();
+  const { sprints, celebration, undoState, dismissCelebration, dismissUndo, triggerUndo } = useGoalTree();
 
   const [activeTab, setActiveTab] = useState<AppTab>('today');
   const [focusGoalId, setFocusGoalId] = useState<string | undefined>(undefined);
@@ -114,6 +115,7 @@ const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
 
       <SimpleEntitySheets mode={sheetMode} onClose={() => setSheetMode(null)} />
       <CelebrationBurst event={celebration} onDismiss={dismissCelebration} />
+      <UndoToast undoState={undoState} onUndo={triggerUndo} onDismiss={dismissUndo} />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </>
   );

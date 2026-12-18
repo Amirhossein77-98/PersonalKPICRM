@@ -246,6 +246,7 @@ service cloud.firestore {
         (data.completedDate == '' || isValidDateKey(data.completedDate)) &&
         isValidStatus(data.status) &&
         data.isSample is bool &&
+        (!('seriesId' in data) || (data.seriesId is string && data.seriesId.size() <= 128 && (data.seriesId == '' || isValidId(data.seriesId)))) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -334,7 +335,8 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'horizon', 'startDate', 'endDate', 'categoryIds', 'manualProgress', 'progressMode', 'status', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['manualProgress', 'status', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['manualProgress', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           );
         allow delete: if isValidId(uid) && isValidId(goalId) && isAuthorizedOwner(uid);
       }
@@ -433,7 +435,10 @@ service cloud.firestore {
           incoming().goalId == existing().goalId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'startDate', 'endDate', 'order', 'status', 'updatedAt']);
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'startDate', 'endDate', 'order', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
         allow delete: if isValidId(uid) && isValidId(sprintId) && isAuthorizedOwner(uid);
       }
 
@@ -444,7 +449,7 @@ service cloud.firestore {
         allow create: if isValidId(uid) && isValidId(taskId) &&
           isAuthorizedOwner(uid) &&
           incoming().keys().hasAll(['ownerId', 'goalId', 'sprintId', 'title', 'note', 'kind', 'targetValue', 'currentValue', 'unitLabel', 'difficulty', 'xp', 'dueDate', 'completed', 'completedDate', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['ownerId', 'goalId', 'sprintId', 'title', 'note', 'kind', 'targetValue', 'currentValue', 'unitLabel', 'difficulty', 'xp', 'dueDate', 'completed', 'completedDate', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'goalId', 'sprintId', 'seriesId', 'title', 'note', 'kind', 'targetValue', 'currentValue', 'unitLabel', 'difficulty', 'xp', 'dueDate', 'completed', 'completedDate', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           isValidTask(incoming(), uid);
@@ -457,7 +462,8 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'note', 'kind', 'targetValue', 'currentValue', 'unitLabel', 'difficulty', 'xp', 'dueDate', 'completed', 'completedDate', 'status', 'sprintId', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedDate', 'currentValue', 'status', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedDate', 'currentValue', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['dueDate', 'updatedAt'])
           );
         allow delete: if isValidId(uid) && isValidId(taskId) && isAuthorizedOwner(uid);
       }

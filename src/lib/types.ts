@@ -147,6 +147,7 @@ export interface TaskItem {
   ownerId: string;
   goalId: string;
   sprintId: string;
+  seriesId?: string;
   title: string;
   note: string;
   kind: TaskKind;
@@ -164,4 +165,5 @@ export interface TaskItem {
   updatedAt?: unknown;
 }
 
+export type ListDensity = 'comfortable' | 'compact';
 export type AppTab = 'today' | 'goals' | 'analytics' | 'settings';

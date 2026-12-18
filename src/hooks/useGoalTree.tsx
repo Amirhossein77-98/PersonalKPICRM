@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
   deleteDoc,
@@ -47,6 +47,12 @@ export interface CelebrationEvent {
   tier: 'task' | 'sprint' | 'goal';
 }
 
+export interface UndoState {
+  id: string;
+  message: string;
+  run: () => Promise<void>;
+}
+
 export interface SprintInput {
   id?: string;
   goalId: string;
@@ -82,18 +88,40 @@ export interface SimpleGoalInput {
   templateId?: string;
 }
 
+export interface RecurringSeriesPatch {
+  title: string;
+  note: string;
+  kind: TaskKind;
+  targetValue: number;
+  unitLabel: string;
+  difficulty: TaskDifficulty;
+  sprintId?: string;
+}
+
 interface GoalTreeContextValue {
   sprints: Sprint[];
   tasks: TaskItem[];
   treeLoading: boolean;
   stats: GamificationStats;
   celebration: CelebrationEvent | null;
+  undoState: UndoState | null;
   dismissCelebration: () => void;
+  dismissUndo: () => void;
+  triggerUndo: () => Promise<void>;
   createGoalSimple: (input: SimpleGoalInput) => Promise<string | null>;
   saveSprint: (input: SprintInput) => Promise<string | null>;
   deleteSprint: (sprintId: string) => Promise<void>;
+  archiveSprint: (sprint: Sprint) => Promise<void>;
+  restoreSprint: (sprint: Sprint) => Promise<void>;
+  archiveGoal: (goal: Goal) => Promise<void>;
+  restoreGoal: (goal: Goal) => Promise<void>;
+  deleteGoalTree: (goalId: string) => Promise<void>;
   saveTask: (input: TaskInput) => Promise<string | null>;
   createRecurringTasks: (input: Omit<TaskInput, 'id' | 'dueDate'>, dueDates: string[]) => Promise<number>;
+  updateRecurringSeries: (seriesId: string, patch: RecurringSeriesPatch, onlyIncomplete?: boolean) => Promise<number>;
+  deleteRecurringSeries: (seriesId: string, onlyIncomplete?: boolean) => Promise<number>;
+  postponeTaskToTomorrow: (task: TaskItem) => Promise<void>;
+  moveOverdueToToday: (overdueTasks: TaskItem[]) => Promise<void>;
   duplicateTask: (task: TaskItem) => Promise<string | null>;
   duplicateSprint: (sprint: Sprint) => Promise<string | null>;
   duplicateGoal: (goal: Goal) => Promise<string | null>;
@@ -118,6 +146,47 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [treeLoading, setTreeLoading] = useState(true);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const [undoState, setUndoState] = useState<UndoState | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  const dismissUndo = useCallback(() => {
+    if (undoTimerRef.current) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoState(null);
+  }, []);
+
+  const pushUndo = useCallback((message: string, run: () => Promise<void>) => {
+    if (undoTimerRef.current) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+    const id = generateDocId('undo');
+    setUndoState({ id, message, run });
+    undoTimerRef.current = window.setTimeout(() => {
+      setUndoState((prev) => (prev?.id === id ? null : prev));
+      undoTimerRef.current = null;
+    }, 5500);
+  }, []);
+
+  const triggerUndo = useCallback(async () => {
+    const current = undoState;
+    if (!current) return;
+    dismissUndo();
+    try {
+      await current.run();
+      pushToast(t.undoneToast, 'info');
+    } catch (err) {
+      console.error('Undo failed:', err);
+      pushToast(t.errorToast, 'error');
+    }
+  }, [undoState, dismissUndo, pushToast, t]);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    };
+  }, []);
 
   const triggerCelebration = useCallback((xp: number, label: string, tier: CelebrationEvent['tier']) => {
     const id = generateDocId('cel');
@@ -348,6 +417,108 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [uid, tasks, pushToast, t]
   );
 
+  const archiveSprint = useCallback(
+    async (sprint: Sprint) => {
+      if (!uid) return;
+      const prevStatus = sprint.status;
+      try {
+        await updateDoc(doc(db, 'users', uid, 'sprints', sprint.id), {
+          status: 'archived',
+          updatedAt: serverTimestamp(),
+        });
+        pushUndo(t.archivedToast, async () => {
+          await updateDoc(doc(db, 'users', uid, 'sprints', sprint.id), {
+            status: prevStatus === 'archived' ? 'active' : prevStatus,
+            updatedAt: serverTimestamp(),
+          });
+        });
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/sprints/${sprint.id}`);
+      }
+    },
+    [uid, pushUndo, pushToast, t]
+  );
+
+  const restoreSprint = useCallback(
+    async (sprint: Sprint) => {
+      if (!uid) return;
+      try {
+        await updateDoc(doc(db, 'users', uid, 'sprints', sprint.id), {
+          status: 'active',
+          updatedAt: serverTimestamp(),
+        });
+        pushToast(t.restoredToast);
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/sprints/${sprint.id}`);
+      }
+    },
+    [uid, pushToast, t]
+  );
+
+  const archiveGoal = useCallback(
+    async (goal: Goal) => {
+      if (!uid) return;
+      const prevStatus = goal.status;
+      try {
+        await updateDoc(doc(db, 'users', uid, 'goals', goal.id), {
+          status: 'archived',
+          updatedAt: serverTimestamp(),
+        });
+        pushUndo(t.archivedToast, async () => {
+          await updateDoc(doc(db, 'users', uid, 'goals', goal.id), {
+            status: prevStatus === 'archived' ? 'active' : prevStatus,
+            updatedAt: serverTimestamp(),
+          });
+        });
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/goals/${goal.id}`);
+      }
+    },
+    [uid, pushUndo, pushToast, t]
+  );
+
+  const restoreGoal = useCallback(
+    async (goal: Goal) => {
+      if (!uid) return;
+      try {
+        await updateDoc(doc(db, 'users', uid, 'goals', goal.id), {
+          status: 'active',
+          updatedAt: serverTimestamp(),
+        });
+        pushToast(t.restoredToast);
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/goals/${goal.id}`);
+      }
+    },
+    [uid, pushToast, t]
+  );
+
+  const deleteGoalTree = useCallback(
+    async (goalId: string) => {
+      if (!uid) return;
+      try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'users', uid, 'goals', goalId));
+        sprints
+          .filter((s) => s.goalId === goalId)
+          .forEach((s) => batch.delete(doc(db, 'users', uid, 'sprints', s.id)));
+        tasks
+          .filter((tk) => tk.goalId === goalId)
+          .forEach((tk) => batch.delete(doc(db, 'users', uid, 'tasks', tk.id)));
+        await batch.commit();
+        pushToast(t.deletedToast, 'info');
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.DELETE, `users/${uid}/goals/${goalId}`);
+      }
+    },
+    [uid, sprints, tasks, pushToast, t]
+  );
+
   const saveTask = useCallback(
     async (input: TaskInput): Promise<string | null> => {
       if (!uid) return null;
@@ -426,6 +597,7 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           ? 1
           : Math.max(1, Math.min(1_000_000_000, Number(input.targetValue) || 1));
       const xp = DIFFICULTY_XP[input.difficulty] || 20;
+      const seriesId = safeDates.length > 1 ? generateDocId('ser') : '';
 
       try {
         const batch = writeBatch(db);
@@ -434,6 +606,7 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             ownerId: uid,
             goalId: input.goalId,
             sprintId: input.sprintId,
+            ...(seriesId ? { seriesId } : {}),
             title,
             note: clampStr(input.note || '', VALIDATION.maxDesc),
             kind: input.kind,
@@ -460,6 +633,135 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     },
     [uid, pushToast, t]
+  );
+
+  const updateRecurringSeries = useCallback(
+    async (seriesId: string, patch: RecurringSeriesPatch, onlyIncomplete = true): Promise<number> => {
+      if (!uid || !seriesId) return 0;
+      const targets = tasks.filter(
+        (tk) => tk.seriesId === seriesId && (!onlyIncomplete || !tk.completed)
+      );
+      if (targets.length === 0) return 0;
+
+      const title = clampStr(patch.title, 160);
+      if (!title) return 0;
+      const targetValue =
+        patch.kind === 'check'
+          ? 1
+          : Math.max(1, Math.min(1_000_000_000, Number(patch.targetValue) || 1));
+      const xp = DIFFICULTY_XP[patch.difficulty] || 20;
+
+      try {
+        const batch = writeBatch(db);
+        targets.forEach((tk) => {
+          const nextCur = patch.kind === 'check'
+            ? (tk.completed ? 1 : 0)
+            : Math.max(0, Math.min(targetValue, tk.currentValue));
+          const nextDone = patch.kind === 'check' ? tk.completed : nextCur >= targetValue;
+          batch.update(doc(db, 'users', uid, 'tasks', tk.id), {
+            sprintId: patch.sprintId || tk.sprintId,
+            title,
+            note: clampStr(patch.note || '', VALIDATION.maxDesc),
+            kind: patch.kind,
+            targetValue,
+            currentValue: nextCur,
+            unitLabel: clampStr(patch.unitLabel || '', VALIDATION.maxUnitLabel),
+            difficulty: patch.difficulty,
+            xp,
+            dueDate: tk.dueDate,
+            completed: nextDone,
+            completedDate: nextDone ? (tk.completedDate || todayDateKey()) : '',
+            status: nextDone ? 'completed' : 'active',
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+        pushToast(`${t.seriesUpdatedToast} (${targets.length})`);
+        return targets.length;
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/tasks`);
+      }
+    },
+    [uid, tasks, pushToast, t]
+  );
+
+  const deleteRecurringSeries = useCallback(
+    async (seriesId: string, onlyIncomplete = true): Promise<number> => {
+      if (!uid || !seriesId) return 0;
+      const targets = tasks.filter(
+        (tk) => tk.seriesId === seriesId && (!onlyIncomplete || !tk.completed)
+      );
+      if (targets.length === 0) return 0;
+
+      try {
+        const batch = writeBatch(db);
+        targets.forEach((tk) => batch.delete(doc(db, 'users', uid, 'tasks', tk.id)));
+        await batch.commit();
+        pushToast(`${t.seriesDeletedToast} (${targets.length})`, 'info');
+        return targets.length;
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.DELETE, `users/${uid}/tasks`);
+      }
+    },
+    [uid, tasks, pushToast, t]
+  );
+
+  const postponeTaskToTomorrow = useCallback(
+    async (task: TaskItem) => {
+      if (!uid) return;
+      const prevDue = task.dueDate;
+      const tomorrow = addDays(todayDateKey(), 1);
+      try {
+        await updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
+          dueDate: tomorrow,
+          updatedAt: serverTimestamp(),
+        });
+        pushUndo(t.postponedToast, async () => {
+          await updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
+            dueDate: prevDue,
+            updatedAt: serverTimestamp(),
+          });
+        });
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/tasks/${task.id}`);
+      }
+    },
+    [uid, pushUndo, pushToast, t]
+  );
+
+  const moveOverdueToToday = useCallback(
+    async (overdueTasks: TaskItem[]) => {
+      if (!uid || overdueTasks.length === 0) return;
+      const today = todayDateKey();
+      const snapshots = overdueTasks.map((tk) => ({ id: tk.id, prevDue: tk.dueDate }));
+      try {
+        const batch = writeBatch(db);
+        snapshots.forEach((s) => {
+          batch.update(doc(db, 'users', uid, 'tasks', s.id), {
+            dueDate: today,
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+        pushUndo(t.movedToTodayToast, async () => {
+          const restoreBatch = writeBatch(db);
+          snapshots.forEach((s) => {
+            restoreBatch.update(doc(db, 'users', uid, 'tasks', s.id), {
+              dueDate: s.prevDue,
+              updatedAt: serverTimestamp(),
+            });
+          });
+          await restoreBatch.commit();
+        });
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/tasks`);
+      }
+    },
+    [uid, pushUndo, pushToast, t]
   );
 
   const duplicateTask = useCallback(
@@ -637,21 +939,51 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const deleteTask = useCallback(
     async (taskId: string) => {
       if (!uid) return;
+      const snapshot = tasks.find((tk) => tk.id === taskId);
       try {
         await deleteDoc(doc(db, 'users', uid, 'tasks', taskId));
-        pushToast(t.deletedToast, 'info');
+        if (snapshot) {
+          pushUndo(t.deletedToast, async () => {
+            await setDoc(doc(db, 'users', uid, 'tasks', taskId), {
+              ownerId: uid,
+              goalId: snapshot.goalId,
+              sprintId: snapshot.sprintId,
+              ...(snapshot.seriesId ? { seriesId: snapshot.seriesId } : {}),
+              title: clampStr(snapshot.title, 160),
+              note: clampStr(snapshot.note || '', VALIDATION.maxDesc),
+              kind: snapshot.kind,
+              targetValue: Math.max(1, snapshot.targetValue || 1),
+              currentValue: Math.max(0, snapshot.currentValue || 0),
+              unitLabel: clampStr(snapshot.unitLabel || '', VALIDATION.maxUnitLabel),
+              difficulty: snapshot.difficulty,
+              xp: snapshot.xp || DIFFICULTY_XP[snapshot.difficulty] || 20,
+              dueDate: isValidDateKey(snapshot.dueDate) ? snapshot.dueDate : todayDateKey(),
+              completed: snapshot.completed,
+              completedDate: snapshot.completedDate || '',
+              status: snapshot.status || 'active',
+              isSample: Boolean(snapshot.isSample),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          });
+        } else {
+          pushToast(t.deletedToast, 'info');
+        }
       } catch (err) {
         pushToast(t.errorToast, 'error');
         handleFirestoreError(err, OperationType.DELETE, `users/${uid}/tasks/${taskId}`);
       }
     },
-    [uid, pushToast, t]
+    [uid, tasks, pushUndo, pushToast, t]
   );
 
   const applyTaskCompletionUpdate = useCallback(
     async (task: TaskItem, nextCompleted: boolean, nextValue: number) => {
       if (!uid) return;
       const wasCompleted = task.completed;
+      const prevCompletedDate = task.completedDate || '';
+      const prevValue = task.currentValue;
+      const prevStatus: EntityStatus = task.status || 'active';
       const today = todayDateKey();
       const clampedValue = Math.max(0, Math.min(task.targetValue, nextValue));
 
@@ -696,6 +1028,26 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           });
         }
 
+        // Push Undo action for every completion/value change
+        const undoLabel = nextCompleted && !wasCompleted
+          ? `${task.title} ✓`
+          : t.savedToast;
+        pushUndo(undoLabel, async () => {
+          await updateDoc(doc(db, 'users', uid, 'tasks', task.id), {
+            completed: wasCompleted,
+            completedDate: prevCompletedDate,
+            currentValue: prevValue,
+            status: prevStatus,
+            updatedAt: serverTimestamp(),
+          });
+          if (prevSprintComplete !== nextSprintComplete) {
+            await updateDoc(doc(db, 'users', uid, 'sprints', task.sprintId), {
+              status: prevSprintComplete ? 'completed' : 'active',
+              updatedAt: serverTimestamp(),
+            });
+          }
+        });
+
         // Trigger joyful gamification celebrations!
         if (!wasCompleted && nextCompleted) {
           if (goalObj && !prevGoalComplete && nextGoalComplete) {
@@ -711,7 +1063,7 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/tasks/${task.id}`);
       }
     },
-    [uid, tasks, sprints, goals, triggerCelebration, pushToast, t]
+    [uid, tasks, sprints, goals, triggerCelebration, pushUndo, pushToast, t]
   );
 
   const toggleTask = useCallback(
@@ -974,12 +1326,24 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         treeLoading,
         stats,
         celebration,
+        undoState,
         dismissCelebration,
+        dismissUndo,
+        triggerUndo,
         createGoalSimple,
         saveSprint,
         deleteSprint,
+        archiveSprint,
+        restoreSprint,
+        archiveGoal,
+        restoreGoal,
+        deleteGoalTree,
         saveTask,
         createRecurringTasks,
+        updateRecurringSeries,
+        deleteRecurringSeries,
+        postponeTaskToTomorrow,
+        moveOverdueToToday,
         duplicateTask,
         duplicateSprint,
         duplicateGoal,

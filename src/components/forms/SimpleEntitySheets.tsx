@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Repeat, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Copy, Repeat, Sparkles, Trash2 } from 'lucide-react';
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
@@ -79,14 +79,22 @@ interface SimpleEntitySheetsProps {
 
 export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, onClose }) => {
   const { t, lang, dir } = usePreferences();
-  const { categories, goals, saveGoal, deleteGoal } = useWorkspace();
+  const { categories, goals, saveGoal } = useWorkspace();
   const {
     sprints,
+    tasks,
     createGoalSimple,
     saveSprint,
     deleteSprint,
+    archiveSprint,
+    restoreSprint,
+    archiveGoal,
+    restoreGoal,
+    deleteGoalTree,
     saveTask,
     createRecurringTasks,
+    updateRecurringSeries,
+    deleteRecurringSeries,
     duplicateGoal,
     duplicateSprint,
     duplicateTask,
@@ -108,6 +116,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
   // Sprint fields
   const [sGoalId, setSGoalId] = useState('');
   const [sTitle, setSTitle] = useState('');
+  const [sDesc, setSDesc] = useState('');
   const [sStart, setSStart] = useState(todayDateKey());
   const [sEnd, setSEnd] = useState(addDays(todayDateKey(), 14));
 
@@ -115,12 +124,14 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
   const [tGoalId, setTGoalId] = useState('');
   const [tSprintId, setTSprintId] = useState('');
   const [tTitle, setTTitle] = useState('');
+  const [tNote, setTNote] = useState('');
   const [tKind, setTKind] = useState<TaskKind>('check');
   const [tTarget, setTTarget] = useState('5');
   const [tCurrent, setTCurrent] = useState('0');
   const [tUnit, setTUnit] = useState('');
   const [tDiff, setTDiff] = useState<TaskDifficulty>('medium');
   const [tDue, setTDue] = useState(todayDateKey());
+  const [seriesScope, setSeriesScope] = useState<'single' | 'series'>('single');
 
   // Recurring task series state (new tasks only)
   const [isRecurring, setIsRecurring] = useState(false);
@@ -138,9 +149,16 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
     [isRecurring, rStart, rEnd, rPattern, rEveryN, rWeekdays]
   );
 
+  const editingTaskSeriesId = mode?.kind === 'task' ? mode.item?.seriesId || '' : '';
+  const seriesRemainingCount = useMemo(() => {
+    if (!editingTaskSeriesId) return 0;
+    return tasks.filter((tk) => tk.seriesId === editingTaskSeriesId && !tk.completed).length;
+  }, [editingTaskSeriesId, tasks]);
+
   useEffect(() => {
     setFormErr('');
     setConfirmDelete(false);
+    setSeriesScope('single');
     if (!mode) return;
     const today = todayDateKey();
 
@@ -164,12 +182,14 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
       if (mode.item) {
         setSGoalId(mode.item.goalId);
         setSTitle(mode.item.title);
+        setSDesc(mode.item.description || '');
         setSStart(mode.item.startDate);
         setSEnd(mode.item.endDate);
       } else {
-        const defGoal = mode.goalId || goals[0]?.id || '';
+        const defGoal = mode.goalId || goals.find((g) => g.status !== 'archived')?.id || goals[0]?.id || '';
         setSGoalId(defGoal);
         setSTitle('');
+        setSDesc('');
         setSStart(today);
         setSEnd(addDays(today, 14));
       }
@@ -178,6 +198,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
         setTGoalId(mode.item.goalId);
         setTSprintId(mode.item.sprintId);
         setTTitle(mode.item.title);
+        setTNote(mode.item.note || '');
         setTKind(mode.item.kind);
         setTTarget(String(mode.item.targetValue));
         setTCurrent(String(mode.item.currentValue));
@@ -185,12 +206,13 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
         setTDiff(mode.item.difficulty);
         setTDue(mode.item.dueDate);
       } else {
-        const defGoal = mode.goalId || goals[0]?.id || '';
-        const goalSprints = sprints.filter((s) => s.goalId === defGoal);
+        const defGoal = mode.goalId || goals.find((g) => g.status !== 'archived')?.id || goals[0]?.id || '';
+        const goalSprints = sprints.filter((s) => s.goalId === defGoal && s.status !== 'archived');
         const defSprint = mode.sprintId || goalSprints[0]?.id || '';
         setTGoalId(defGoal);
         setTSprintId(defSprint);
         setTTitle('');
+        setTNote('');
         setTKind('check');
         setTTarget('5');
         setTCurrent('0');
@@ -211,6 +233,8 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
   if (!mode) return null;
 
   const isEdit = Boolean(mode.item);
+  const isArchivedItem =
+    (mode.kind === 'goal' || mode.kind === 'sprint') && mode.item?.status === 'archived';
   const title =
     mode.kind === 'goal'
       ? isEdit ? t.edit + ' ' + t.goal : t.newGoal
@@ -269,6 +293,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
           id: mode.item?.id,
           goalId: sGoalId,
           title: sTitle,
+          description: sDesc,
           startDate: sStart,
           endDate: sEnd,
           order: mode.item?.order,
@@ -301,6 +326,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
               goalId: tGoalId,
               sprintId: tSprintId,
               title: tTitle,
+              note: tNote,
               kind: tKind,
               targetValue: targetNum,
               currentValue: 0,
@@ -313,11 +339,30 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
           return;
         }
 
+        if (mode.item?.seriesId && seriesScope === 'series') {
+          await updateRecurringSeries(
+            mode.item.seriesId,
+            {
+              sprintId: tSprintId,
+              title: tTitle,
+              note: tNote,
+              kind: tKind,
+              targetValue: targetNum,
+              unitLabel: tUnit,
+              difficulty: tDiff,
+            },
+            true
+          );
+          onClose();
+          return;
+        }
+
         await saveTask({
           id: mode.item?.id,
           goalId: tGoalId,
           sprintId: tSprintId,
           title: tTitle,
+          note: tNote,
           kind: tKind,
           targetValue: targetNum,
           currentValue: curNum,
@@ -344,12 +389,35 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
     }
   };
 
+  const handleArchiveToggle = async () => {
+    setSaving(true);
+    try {
+      if (mode.kind === 'goal' && mode.item) {
+        if (mode.item.status === 'archived') await restoreGoal(mode.item);
+        else await archiveGoal(mode.item);
+      }
+      if (mode.kind === 'sprint' && mode.item) {
+        if (mode.item.status === 'archived') await restoreSprint(mode.item);
+        else await archiveSprint(mode.item);
+      }
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDelete = async () => {
     setSaving(true);
     try {
-      if (mode.kind === 'goal' && mode.item) await deleteGoal(mode.item.id);
+      if (mode.kind === 'goal' && mode.item) await deleteGoalTree(mode.item.id);
       if (mode.kind === 'sprint' && mode.item) await deleteSprint(mode.item.id);
-      if (mode.kind === 'task' && mode.item) await deleteTask(mode.item.id);
+      if (mode.kind === 'task' && mode.item) {
+        if (mode.item.seriesId && seriesScope === 'series') {
+          await deleteRecurringSeries(mode.item.seriesId, true);
+        } else {
+          await deleteTask(mode.item.id);
+        }
+      }
       setConfirmDelete(false);
       onClose();
     } finally {
@@ -357,7 +425,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
     }
   };
 
-  const availableSprints = sprints.filter((s) => s.goalId === tGoalId);
+  const availableSprints = sprints.filter((s) => s.goalId === tGoalId && s.status !== 'archived');
 
   return (
     <>
@@ -367,25 +435,42 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
         title={title}
         dir={dir}
         footer={
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {isEdit ? (
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="min-h-[42px] px-3.5 rounded-full text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/10 inline-flex items-center gap-1.5"
+                  aria-label={t.delete}
+                  title={t.delete}
+                  className="min-h-[40px] px-3 rounded-full text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/10 inline-flex items-center gap-1"
                 >
                   <Trash2 className="h-4 w-4" />
-                  <span>{t.delete}</span>
+                  <span className="hidden sm:inline">{t.delete}</span>
                 </button>
+                {(mode.kind === 'goal' || mode.kind === 'sprint') && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleArchiveToggle()}
+                    aria-label={isArchivedItem ? t.restore : t.archive}
+                    title={isArchivedItem ? t.restore : t.archive}
+                    className="min-h-[40px] px-3 rounded-full bg-elevated text-ink text-xs font-semibold hover:bg-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300 inline-flex items-center gap-1 transition-colors"
+                  >
+                    {isArchivedItem ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+                    <span className="hidden sm:inline">{isArchivedItem ? t.restore : t.archive}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => void handleDuplicate()}
-                  className="min-h-[42px] px-3.5 rounded-full bg-elevated text-ink text-xs font-semibold hover:bg-accent-soft hover:text-accent inline-flex items-center gap-1.5 transition-colors"
+                  aria-label={t.duplicate}
+                  title={t.duplicate}
+                  className="min-h-[40px] px-3 rounded-full bg-elevated text-ink text-xs font-semibold hover:bg-accent-soft hover:text-accent inline-flex items-center gap-1 transition-colors"
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  <span>{t.duplicate}</span>
+                  <span className="hidden sm:inline">{t.duplicate}</span>
                 </button>
               </div>
             ) : (
@@ -395,7 +480,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] px-4 rounded-full text-sm font-medium text-ink-secondary hover:bg-elevated"
+                className="min-h-[42px] px-4 rounded-full text-sm font-medium text-ink-secondary hover:bg-elevated"
               >
                 {t.cancel}
               </button>
@@ -403,7 +488,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                 type="submit"
                 form="simple-entity-form"
                 disabled={saving}
-                className="min-h-[44px] px-6 rounded-full bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover disabled:opacity-60 transition-colors"
+                className="min-h-[42px] px-6 rounded-full bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover disabled:opacity-60 transition-colors"
               >
                 {isEdit ? t.save : t.create}
               </button>
@@ -411,7 +496,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
           </div>
         }
       >
-        <form id="simple-entity-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+        <form id="simple-entity-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           {formErr && (
             <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 px-4 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
               {formErr}
@@ -473,7 +558,22 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                   value={gTitle}
                   onChange={(e) => setGTitle(e.target.value)}
                   placeholder={lang === 'fa' ? 'مثلاً: پس‌انداز ۵۰ میلیون تومان' : 'e.g., Save $5,000'}
-                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/50 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/55 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-secondary" htmlFor="g-desc">
+                  {t.noteLabel}
+                </label>
+                <textarea
+                  id="g-desc"
+                  rows={2}
+                  maxLength={500}
+                  value={gDesc}
+                  onChange={(e) => setGDesc(e.target.value)}
+                  placeholder={t.descriptionLabel}
+                  className="w-full rounded-2xl border border-line bg-elevated/55 px-4 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent resize-none"
                 />
               </div>
 
@@ -520,9 +620,9 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                   id="s-goal"
                   value={sGoalId}
                   onChange={(e) => setSGoalId(e.target.value)}
-                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/50 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/55 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
                 >
-                  {goals.filter((g) => g.status !== 'archived').map((g) => (
+                  {goals.filter((g) => g.status !== 'archived' || g.id === sGoalId).map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.title}
                     </option>
@@ -541,7 +641,22 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                   value={sTitle}
                   onChange={(e) => setSTitle(e.target.value)}
                   placeholder={lang === 'fa' ? 'مثلاً: اسپرینت ۲: اجرای برنامه' : 'e.g., Sprint 2: Execution'}
-                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/50 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/55 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-secondary" htmlFor="s-desc">
+                  {t.noteLabel}
+                </label>
+                <textarea
+                  id="s-desc"
+                  rows={2}
+                  maxLength={400}
+                  value={sDesc}
+                  onChange={(e) => setSDesc(e.target.value)}
+                  placeholder={t.sprintNotePlaceholder}
+                  className="w-full rounded-2xl border border-line bg-elevated/55 px-4 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent resize-none"
                 />
               </div>
 
@@ -555,6 +670,36 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
           {/* TASK FORM */}
           {mode.kind === 'task' && (
             <>
+              {/* Recurring Series Scope Selector when editing an existing member */}
+              {isEdit && editingTaskSeriesId && (
+                <div className="rounded-2xl border border-accent/30 bg-accent-soft/45 p-3 space-y-2">
+                  <div className="text-[11px] font-bold text-accent inline-flex items-center gap-1.5">
+                    <Repeat className="h-3.5 w-3.5" />
+                    <span>{t.editScopeLabel}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-surface/80 border border-line">
+                    <button
+                      type="button"
+                      onClick={() => setSeriesScope('single')}
+                      className={`min-h-[34px] rounded-full text-[11px] font-semibold transition-all ${
+                        seriesScope === 'single' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary'
+                      }`}
+                    >
+                      {t.onlyThisTask}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSeriesScope('series')}
+                      className={`min-h-[34px] rounded-full text-[11px] font-semibold transition-all tabular-nums ${
+                        seriesScope === 'series' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary'
+                      }`}
+                    >
+                      {t.entireSeries} ({formatNumberLocale(seriesRemainingCount, lang, 0)})
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-ink-secondary" htmlFor="t-goal">
@@ -566,12 +711,12 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                     onChange={(e) => {
                       const gid = e.target.value;
                       setTGoalId(gid);
-                      const firstSpr = sprints.find((s) => s.goalId === gid);
+                      const firstSpr = sprints.find((s) => s.goalId === gid && s.status !== 'archived');
                       setTSprintId(firstSpr?.id || '');
                     }}
-                    className="w-full min-h-[44px] rounded-full border border-line bg-elevated/50 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                    className="w-full min-h-[44px] rounded-full border border-line bg-elevated/55 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
                   >
-                    {goals.filter((g) => g.status !== 'archived').map((g) => (
+                    {goals.filter((g) => g.status !== 'archived' || g.id === tGoalId).map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.title}
                       </option>
@@ -587,7 +732,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                     id="t-sprint"
                     value={tSprintId}
                     onChange={(e) => setTSprintId(e.target.value)}
-                    className="w-full min-h-[44px] rounded-full border border-line bg-elevated/50 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                    className="w-full min-h-[44px] rounded-full border border-line bg-elevated/55 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
                   >
                     {availableSprints.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -609,7 +754,22 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                   value={tTitle}
                   onChange={(e) => setTTitle(e.target.value)}
                   placeholder={t.quickTaskPlaceholder}
-                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/50 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="w-full min-h-[46px] rounded-full border border-line bg-elevated/55 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-secondary" htmlFor="t-note">
+                  {t.noteLabel}
+                </label>
+                <textarea
+                  id="t-note"
+                  rows={2}
+                  maxLength={400}
+                  value={tNote}
+                  onChange={(e) => setTNote(e.target.value)}
+                  placeholder={t.taskNotePlaceholder}
+                  className="w-full rounded-2xl border border-line bg-elevated/55 px-4 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent resize-none"
                 />
               </div>
 
@@ -648,7 +808,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                       min="0"
                       value={tCurrent}
                       onChange={(e) => setTCurrent(e.target.value)}
-                      className="w-full min-h-[42px] rounded-full border border-line bg-elevated/50 px-3 text-sm tabular-nums text-ink text-center"
+                      className="w-full min-h-[42px] rounded-full border border-line bg-elevated/55 px-3 text-sm tabular-nums text-ink text-center"
                     />
                   </div>
                   <div className="space-y-1">
@@ -661,7 +821,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                       min="1"
                       value={tTarget}
                       onChange={(e) => setTTarget(e.target.value)}
-                      className="w-full min-h-[42px] rounded-full border border-line bg-elevated/50 px-3 text-sm tabular-nums text-ink text-center"
+                      className="w-full min-h-[42px] rounded-full border border-line bg-elevated/55 px-3 text-sm tabular-nums text-ink text-center"
                     />
                   </div>
                   <div className="space-y-1">
@@ -675,7 +835,7 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                       value={tUnit}
                       onChange={(e) => setTUnit(e.target.value)}
                       placeholder={lang === 'fa' ? 'ساعت' : 'hrs'}
-                      className="w-full min-h-[42px] rounded-full border border-line bg-elevated/50 px-3 text-sm text-ink text-center"
+                      className="w-full min-h-[42px] rounded-full border border-line bg-elevated/55 px-3 text-sm text-ink text-center"
                     />
                   </div>
                 </div>
@@ -740,7 +900,6 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                     <BilingualDatePicker label={t.dueDateLabel} value={tDue} onChange={setTDue} />
                   ) : (
                     <div className="space-y-3">
-                      {/* Pattern Selector Pills */}
                       <div className="space-y-1.5">
                         <div className="text-[11px] font-semibold text-ink-secondary">
                           {t.repeatPatternLabel}
@@ -828,7 +987,9 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                   )}
                 </div>
               ) : (
-                <BilingualDatePicker label={t.dueDateLabel} value={tDue} onChange={setTDue} />
+                seriesScope === 'single' && (
+                  <BilingualDatePicker label={t.dueDateLabel} value={tDue} onChange={setTDue} />
+                )
               )}
             </>
           )}
@@ -838,8 +999,14 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
       <ConfirmDialog
         open={confirmDelete}
         title={t.deleteConfirmTitle}
-        description={t.deleteConfirmDesc}
-        confirmLabel={t.delete}
+        description={
+          mode.kind === 'task' && editingTaskSeriesId && seriesScope === 'series'
+            ? `${t.deleteScopeLabel}: ${t.entireSeries} (${formatNumberLocale(seriesRemainingCount, lang, 0)})`
+            : mode.kind === 'goal' || mode.kind === 'sprint'
+              ? t.deletePermanentDesc
+              : t.deleteConfirmDesc
+        }
+        confirmLabel={t.deletePermanent}
         cancelLabel={t.cancel}
         onConfirm={() => void handleDelete()}
         onCancel={() => setConfirmDelete(false)}

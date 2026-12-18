@@ -9,13 +9,28 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { Database, Globe, LogOut, Moon, Plus, RefreshCw, ShieldCheck, Sparkles, Sun, Trash2 } from 'lucide-react';
+import {
+  Database,
+  Download,
+  FileSpreadsheet,
+  Globe,
+  LogOut,
+  Moon,
+  Plus,
+  RefreshCw,
+  Rows3,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Trash2,
+} from 'lucide-react';
 import { BOOTSTRAP_ADMIN_EMAIL, useAuth } from '../../hooks/useAuth';
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { toLocalDigits } from '../../lib/calendar';
 import { APP_VERSION } from '../../lib/changelog';
+import { exportTasksCsv, exportWorkspaceJson } from '../../lib/exportData';
 import { db } from '../../lib/firebase';
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_ICON_OPTIONS, getCategoryLabel } from '../../lib/i18n';
 import { PWAInstallButton } from '../pwa/PWAControls';
@@ -41,10 +56,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenChangelog,
 }) => {
   const { user, isAdmin, signOut } = useAuth();
-  const { t, lang, theme, defaultCurrency, setDefaultCurrency } = usePreferences();
+  const { t, lang, theme, density, setDensity, defaultCurrency, setDefaultCurrency } = usePreferences();
   const {
     categories,
     customCategories,
+    goals,
     hasSampleData,
     savePreferencesRemote,
     saveCategory,
@@ -52,7 +68,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     clearSampleData,
     pushToast,
   } = useWorkspace();
-  const { loadSampleGoalTree } = useGoalTree();
+  const { sprints, tasks, loadSampleGoalTree } = useGoalTree();
 
   const [currInput, setCurrInput] = useState(defaultCurrency);
   const [showAddCat, setShowAddCat] = useState(false);
@@ -230,6 +246,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }`}
             >
               {t.englishOption}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line">
+          <div className="flex items-center gap-3">
+            <Rows3 className="h-4 w-4 text-accent" />
+            <span className="text-sm font-medium text-ink">{t.densityLabel}</span>
+          </div>
+          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated/80 border border-line">
+            <button
+              type="button"
+              onClick={() => setDensity('comfortable')}
+              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                density === 'comfortable' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              {t.densityComfortable}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDensity('compact')}
+              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                density === 'compact' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              {t.densityCompact}
             </button>
           </div>
         </div>
@@ -455,6 +498,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
       )}
+
+      {/* Backup & Export */}
+      <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-4">
+        <h2 className="text-base font-semibold text-ink">{t.exportSectionTitle}</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              exportWorkspaceJson({
+                app: 'madar',
+                version: APP_VERSION,
+                exportedAt: new Date().toISOString(),
+                categories,
+                goals,
+                sprints,
+                tasks,
+              });
+              pushToast(t.exportedToast);
+            }}
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full bg-accent-soft text-accent text-sm font-semibold hover:opacity-90 transition-opacity"
+          >
+            <Download className="h-4 w-4" />
+            <span>{t.exportJson}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              exportTasksCsv(goals, sprints, tasks, lang);
+              pushToast(t.exportedToast);
+            }}
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full border border-line bg-surface/75 text-sm font-medium text-ink hover:bg-elevated transition-colors"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <span>{t.exportCsv}</span>
+          </button>
+        </div>
+      </section>
 
       {/* PWA & Data */}
       <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-4">

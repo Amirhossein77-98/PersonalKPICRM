@@ -17,6 +17,7 @@ import type {
   UnitType,
 } from '../../lib/types';
 import { VALIDATION } from '../../lib/validation';
+import { BilingualDatePicker } from '../ui/BilingualDatePicker';
 import { ConfirmDialog, SheetModal } from '../ui/Primitives';
 
 export type EntityFormMode =
@@ -398,6 +399,37 @@ export const EntityFormSheet: React.FC<EntityFormSheetProps> = ({ mode, onChange
               </div>
             )}
 
+            {/* Clear Explanation of Selected Type */}
+            <div className="rounded-2xl bg-accent-soft/60 border border-accent/20 px-3.5 py-2.5 space-y-0.5">
+              <div className="text-xs font-semibold text-accent">
+                {mode.kind === 'goal'
+                  ? t.goal
+                  : mode.kind === 'kpi'
+                    ? t.kpi
+                    : mode.kind === 'target'
+                      ? t.target
+                      : t.link}
+              </div>
+              <p className="text-xs text-ink-secondary leading-relaxed">
+                {mode.kind === 'goal'
+                  ? t.goalExplain
+                  : mode.kind === 'kpi'
+                    ? t.kpiExplain
+                    : mode.kind === 'target'
+                      ? t.targetExplain
+                      : t.linkExplain}
+              </p>
+              <p className="text-[11px] text-ink-muted">
+                {mode.kind === 'goal'
+                  ? t.goalExample
+                  : mode.kind === 'kpi'
+                    ? t.kpiExample
+                    : mode.kind === 'target'
+                      ? t.targetExample
+                      : t.linkExample}
+              </p>
+            </div>
+
             {errorMsg && (
               <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3.5 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
                 {errorMsg}
@@ -516,30 +548,26 @@ export const EntityFormSheet: React.FC<EntityFormSheetProps> = ({ mode, onChange
                   </div>
                 </div>
 
-                {/* Dates */}
+                {/* Dates (Jalali in Persian, Gregorian in English) */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-ink-secondary mb-1.5">
                       {t.startDateLabel}
                     </label>
-                    <input
-                      type="date"
-                      dir="ltr"
+                    <BilingualDatePicker
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                      onChange={setStartDate}
+                      label={t.startDateLabel}
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-ink-secondary mb-1.5">
                       {t.endDateLabel}
                     </label>
-                    <input
-                      type="date"
-                      dir="ltr"
+                    <BilingualDatePicker
                       value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                      onChange={setEndDate}
+                      label={t.endDateLabel}
                     />
                   </div>
                 </div>

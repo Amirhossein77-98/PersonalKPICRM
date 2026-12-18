@@ -82,6 +82,34 @@ export function gregorianToJalali(gy: number, gm: number, gd: number) {
   return d2j(g2d(gy, gm, gd));
 }
 
+function j2d(jy: number, jm: number, jd: number): number {
+  const r = jalCal(jy);
+  return g2d(r.gy, 3, r.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1;
+}
+
+export function jalaliToGregorian(jy: number, jm: number, jd: number): { gy: number; gm: number; gd: number } {
+  return d2g(j2d(jy, jm, jd));
+}
+
+export function jalaliToDateKey(jy: number, jm: number, jd: number): string {
+  const { gy, gm, gd } = jalaliToGregorian(jy, jm, jd);
+  return `${gy}-${String(gm).padStart(2, '0')}-${String(gd).padStart(2, '0')}`;
+}
+
+export function isJalaliLeapYear(jy: number): boolean {
+  return jalCal(jy).leap === 0;
+}
+
+export function getJalaliMonthLength(jy: number, jm: number): number {
+  if (jm <= 6) return 31;
+  if (jm <= 11) return 30;
+  return isJalaliLeapYear(jy) ? 30 : 29;
+}
+
+export function getGregorianMonthLength(gy: number, gm: number): number {
+  return new Date(gy, gm, 0).getDate();
+}
+
 export const JALALI_MONTHS = [
   'فروردین',
   'اردیبهشت',
@@ -102,7 +130,13 @@ export const GREGORIAN_MONTHS_SHORT = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+export const GREGORIAN_MONTHS_FULL = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 export const WEEKDAYS_FA_SHORT = ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش'];
+export const WEEKDAYS_FA_SAT_FIRST = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
 export const WEEKDAYS_EN_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 export const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];

@@ -6,11 +6,11 @@ import {
   getDoc,
   limit,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { calculateStreak } from '../lib/analytics';
@@ -107,6 +107,8 @@ export interface LinkInput {
 
 interface WorkspaceContextValue {
   loading: boolean;
+  loadError: string | null;
+  retrySync: () => void;
   hasSampleData: boolean;
   categories: Category[];
   customCategories: Category[];
@@ -145,6 +147,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const uid = user?.uid ?? null;
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [syncNonce, setSyncNonce] = useState(0);
   const [profileReady, setProfileReady] = useState(false);
   const [customCategories, setCustomCategories] = useState<Category[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -153,6 +157,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [checkins, setCheckins] = useState<CheckIn[]>([]);
   const [links, setLinks] = useState<EntityLink[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const retrySync = useCallback(() => {
+    setLoadError(null);
+    setLoading(true);
+    setProfileReady(false);
+    setSyncNonce((n) => n + 1);
+  }, []);
 
   const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'success') => {
     const id = generateDocId('toast');
@@ -207,91 +218,122 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setProfileReady(true);
       } catch (err) {
         if (!cancelled) {
-          handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error('Firestore Profile Error:', msg);
+          setLoadError(msg);
+          setLoading(false);
         }
       }
     };
 
+    setLoadError(null);
     setLoading(true);
     void ensureProfile();
     return () => {
       cancelled = true;
     };
-  }, [authReady, uid]); // Intentionally run once per signed-in uid
+  }, [authReady, uid, syncNonce]); // Run per signed-in uid or explicit retry
 
-  // Live bounded subscriptions scoped strictly to users/{uid}/*
+  // Live bounded subscriptions scoped strictly to users/{uid}/* with explicit ownerId filter
+  // Sorting is done client-side to avoid missing composite index errors.
   useEffect(() => {
     if (!authReady || !uid || !profileReady) return;
 
-    let loadedCount = 0;
-    const markLoaded = () => {
-      loadedCount++;
-      if (loadedCount >= 6) setLoading(false);
+    const loadedSet = new Set<string>();
+    const markLoaded = (name: string) => {
+      loadedSet.add(name);
+      if (loadedSet.size >= 6) setLoading(false);
+    };
+
+    const onSubError = (name: string, path: string) => (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`Firestore LIST Error (${path}):`, msg);
+      setLoadError(msg);
+      markLoaded(name);
     };
 
     const catsPath = `users/${uid}/categories`;
     const unsubCats = onSnapshot(
-      query(collection(db, catsPath), orderBy('sortOrder', 'asc'), limit(40)),
+      query(collection(db, catsPath), where('ownerId', '==', uid), limit(40)),
       (snap) => {
-        setCustomCategories(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Category, 'id'>) }))
-        );
-        markLoaded();
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Category, 'id'>) }))
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+        setCustomCategories(list);
+        markLoaded('categories');
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, catsPath)
+      onSubError('categories', catsPath)
     );
 
     const goalsPath = `users/${uid}/goals`;
     const unsubGoals = onSnapshot(
-      query(collection(db, goalsPath), orderBy('endDate', 'asc'), limit(80)),
+      query(collection(db, goalsPath), where('ownerId', '==', uid), limit(80)),
       (snap) => {
-        setGoals(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Goal, 'id'>) })));
-        markLoaded();
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Goal, 'id'>) }))
+          .sort((a, b) => a.endDate.localeCompare(b.endDate));
+        setGoals(list);
+        markLoaded('goals');
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, goalsPath)
+      onSubError('goals', goalsPath)
     );
 
     const targetsPath = `users/${uid}/targets`;
     const unsubTargets = onSnapshot(
-      query(collection(db, targetsPath), orderBy('endDate', 'asc'), limit(80)),
+      query(collection(db, targetsPath), where('ownerId', '==', uid), limit(80)),
       (snap) => {
-        setTargets(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TargetItem, 'id'>) })));
-        markLoaded();
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<TargetItem, 'id'>) }))
+          .sort((a, b) => a.endDate.localeCompare(b.endDate));
+        setTargets(list);
+        markLoaded('targets');
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, targetsPath)
+      onSubError('targets', targetsPath)
     );
 
     const kpisPath = `users/${uid}/kpis`;
     const unsubKpis = onSnapshot(
-      query(collection(db, kpisPath), orderBy('endDate', 'asc'), limit(80)),
+      query(collection(db, kpisPath), where('ownerId', '==', uid), limit(80)),
       (snap) => {
-        setKpis(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<KPI, 'id'>) })));
-        markLoaded();
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<KPI, 'id'>) }))
+          .sort((a, b) => a.endDate.localeCompare(b.endDate));
+        setKpis(list);
+        markLoaded('kpis');
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, kpisPath)
+      onSubError('kpis', kpisPath)
     );
 
     const checkinsPath = `users/${uid}/checkins`;
     const unsubCheckins = onSnapshot(
-      query(collection(db, checkinsPath), orderBy('dateKey', 'desc'), limit(120)),
+      query(collection(db, checkinsPath), where('ownerId', '==', uid), limit(120)),
       (snap) => {
-        setCheckins(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CheckIn, 'id'>) })));
-        markLoaded();
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<CheckIn, 'id'>) }))
+          .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+        setCheckins(list);
+        markLoaded('checkins');
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, checkinsPath)
+      onSubError('checkins', checkinsPath)
     );
 
     const linksPath = `users/${uid}/links`;
     const unsubLinks = onSnapshot(
-      query(collection(db, linksPath), limit(150)),
+      query(collection(db, linksPath), where('ownerId', '==', uid), limit(150)),
       (snap) => {
         setLinks(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<EntityLink, 'id'>) })));
-        markLoaded();
+        markLoaded('links');
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, linksPath)
+      onSubError('links', linksPath)
     );
 
+    // Safety fallback so UI never hangs indefinitely if a listener stalls
+    const fallbackTimer = window.setTimeout(() => {
+      setLoading(false);
+    }, 6000);
+
     return () => {
+      window.clearTimeout(fallbackTimer);
       unsubCats();
       unsubGoals();
       unsubTargets();
@@ -299,7 +341,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubCheckins();
       unsubLinks();
     };
-  }, [authReady, uid, profileReady]);
+  }, [authReady, uid, profileReady, syncNonce]);
 
   const categories = useMemo(() => {
     const customIds = new Set(customCategories.map((c) => c.id));
@@ -931,6 +973,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     <WorkspaceContext.Provider
       value={{
         loading,
+        loadError,
+        retrySync,
         hasSampleData,
         categories,
         customCategories,

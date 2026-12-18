@@ -46,7 +46,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onOpenAnalytics,
 }) => {
   const { t, lang } = usePreferences();
-  const { loading, categories, goals, targets, kpis, links, toggleTargetDate, loadSampleData } =
+  const { loading, loadError, retrySync, categories, goals, targets, kpis, links, toggleTargetDate, loadSampleData } =
     useWorkspace();
   const [selectedDate, setSelectedDate] = useState(todayDateKey());
   const [seeding, setSeeding] = useState(false);
@@ -103,6 +103,25 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+              {t.syncErrorTitle}
+            </div>
+            <p className="mt-0.5 text-xs text-ink-secondary break-words line-clamp-2">
+              {loadError}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={retrySync}
+            className="min-h-[38px] px-4 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 whitespace-nowrap shrink-0"
+          >
+            {t.retryLabel}
+          </button>
+        </div>
+      )}
       {/* Date & Heading */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
@@ -199,8 +218,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left / Primary: Daily & Weekly Recurring Targets */}
             <section className="lg:col-span-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-ink">{t.dueTodaySection}</h2>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-ink">{t.dueTodaySection}</h2>
+                  <p className="text-xs text-ink-muted">{t.targetShortHint}</p>
+                </div>
                 <span className="text-xs text-ink-muted tabular-nums">
                   {formatNumberLocale(activeTargets.length, lang, 0)}
                 </span>
@@ -280,8 +302,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
             {/* Right / Main: Priority KPIs with instant check-in */}
             <section className="lg:col-span-7 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-ink">{t.priorityKpis}</h2>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-ink">{t.priorityKpis}</h2>
+                  <p className="text-xs text-ink-muted">{t.kpiShortHint}</p>
+                </div>
                 <span className="text-xs text-ink-muted tabular-nums">
                   {formatNumberLocale(activeKpis.length, lang, 0)}
                 </span>

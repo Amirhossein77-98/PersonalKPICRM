@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { GitBranch, Link2, List, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { GitBranch, HelpCircle, Link2, List, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import {
@@ -54,6 +54,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
   const [catFilter, setCatFilter] = useState<string>('all');
   const [kindFilter, setKindFilter] = useState<'all' | EntityKind>('all');
   const [selectedNodeRef, setSelectedNodeRef] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState(true);
 
   const getCategory = (id: string) => categories.find((c) => c.id === id);
 
@@ -201,6 +202,18 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
           </div>
           <button
             type="button"
+            onClick={() => setShowGuide((v) => !v)}
+            className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              showGuide
+                ? 'border-accent/40 bg-accent-soft text-accent'
+                : 'border-line bg-surface text-ink-secondary hover:bg-elevated'
+            }`}
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>{t.typeGuideTitle}</span>
+          </button>
+          <button
+            type="button"
             onClick={onNewLink}
             className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:bg-elevated transition-colors whitespace-nowrap shrink-0"
           >
@@ -209,6 +222,33 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
           </button>
         </div>
       </div>
+
+      {showGuide && (
+        <section className="rounded-2xl surface-card p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { key: 'goal', title: t.goal, desc: t.goalExplain, ex: t.goalExample, onAdd: onNewGoal, addLabel: t.addGoal },
+            { key: 'kpi', title: t.kpi, desc: t.kpiExplain, ex: t.kpiExample, onAdd: onNewKpi, addLabel: t.addKpi },
+            { key: 'target', title: t.target, desc: t.targetExplain, ex: t.targetExample, onAdd: onNewTarget, addLabel: t.addTarget },
+            { key: 'link', title: t.link, desc: t.linkExplain, ex: t.linkExample, onAdd: onNewLink, addLabel: t.addLink },
+          ].map((entry) => (
+            <div key={entry.key} className="flex flex-col justify-between gap-2.5 pt-2 sm:pt-0 first:pt-0 border-t sm:border-t-0 border-line">
+              <div>
+                <h3 className="text-sm font-semibold text-accent">{entry.title}</h3>
+                <p className="mt-1 text-xs text-ink-secondary leading-relaxed">{entry.desc}</p>
+                <p className="mt-1 text-[11px] text-ink-muted leading-relaxed">{entry.ex}</p>
+              </div>
+              <button
+                type="button"
+                onClick={entry.onAdd}
+                className="self-start text-xs font-semibold text-ink hover:text-accent transition-colors inline-flex items-center gap-1"
+              >
+                <Plus className="h-3 w-3" />
+                <span>{entry.addLabel}</span>
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {viewMode === 'list' ? (
         <>
@@ -305,8 +345,11 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
               {/* Goals Section */}
               {filteredGoals.length > 0 && (
                 <section className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-semibold text-ink">{t.goals}</h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-ink">{t.goals}</h2>
+                      <p className="text-xs text-ink-muted">{t.goalShortHint}</p>
+                    </div>
                     <button
                       type="button"
                       onClick={onNewGoal}
@@ -376,8 +419,11 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
               {/* KPIs Section */}
               {filteredKpis.length > 0 && (
                 <section className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-semibold text-ink">{t.kpis}</h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-ink">{t.kpis}</h2>
+                      <p className="text-xs text-ink-muted">{t.kpiShortHint}</p>
+                    </div>
                     <button
                       type="button"
                       onClick={onNewKpi}
@@ -430,8 +476,11 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
               {/* Targets Section */}
               {filteredTargets.length > 0 && (
                 <section className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-semibold text-ink">{t.targets}</h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-ink">{t.targets}</h2>
+                      <p className="text-xs text-ink-muted">{t.targetShortHint}</p>
+                    </div>
                     <button
                       type="button"
                       onClick={onNewTarget}

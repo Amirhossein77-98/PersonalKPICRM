@@ -5,6 +5,7 @@ import { useWorkspace } from '../../hooks/useWorkspace';
 import { clampPct, formatUnitValue } from '../../lib/analytics';
 import { formatNumberLocale, todayDateKey } from '../../lib/calendar';
 import type { KPI, TargetItem } from '../../lib/types';
+import { BilingualDatePicker } from '../ui/BilingualDatePicker';
 import { ProgressRing, SheetModal } from '../ui/Primitives';
 
 interface QuickCheckInSheetProps {
@@ -219,12 +220,10 @@ export const QuickCheckInSheet: React.FC<QuickCheckInSheetProps> = ({ kpi, targe
               <label className="block text-xs font-medium text-ink-secondary mb-1.5">
                 {t.dateLabel}
               </label>
-              <input
-                type="date"
+              <BilingualDatePicker
                 value={dateKey}
-                onChange={(e) => setDateKey(e.target.value)}
-                dir="ltr"
-                className="w-full min-h-[44px] rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+                onChange={setDateKey}
+                label={t.dateLabel}
               />
             </div>
           </div>

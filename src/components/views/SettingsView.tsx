@@ -9,7 +9,7 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { Database, Globe, LogOut, Moon, Plus, ShieldCheck, Sparkles, Sun, Trash2 } from 'lucide-react';
+import { Database, Globe, LogOut, Moon, Plus, RefreshCw, ShieldCheck, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { BOOTSTRAP_ADMIN_EMAIL, useAuth } from '../../hooks/useAuth';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
@@ -18,6 +18,7 @@ import { APP_VERSION } from '../../lib/changelog';
 import { db } from '../../lib/firebase';
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_ICON_OPTIONS, getCategoryLabel } from '../../lib/i18n';
 import { PWAInstallButton } from '../pwa/PWAControls';
+import { triggerSwUpdateCheck } from '../pwa/UpdateAndChangelog';
 import { CategoryIcon } from '../ui/Primitives';
 
 interface AllowlistRow {
@@ -59,6 +60,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [color, setColor] = useState(CATEGORY_COLOR_SWATCHES[0]);
   const [icon, setIcon] = useState(CATEGORY_ICON_OPTIONS[0]);
   const [busySample, setBusySample] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const result = await triggerSwUpdateCheck();
+      if (result === 'up-to-date') {
+        pushToast(t.upToDateToast, 'info');
+      } else if (result === 'unsupported') {
+        pushToast(`${t.versionLabel} v${toLocalDigits(APP_VERSION, lang)}`, 'info');
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   // Admin Whitelist Allowlist state
   const [allowlist, setAllowlist] = useState<AllowlistRow[]>([]);
@@ -444,6 +460,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <h2 className="text-base font-semibold text-ink">{t.appSection}</h2>
         <div className="flex flex-wrap items-center gap-3">
           <PWAInstallButton variant="card" />
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            onClick={() => void handleCheckUpdate()}
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full border border-line bg-surface/75 text-sm font-medium text-ink hover:bg-elevated disabled:opacity-60 transition-colors"
+          >
+            <RefreshCw className={`h-4 w-4 text-accent ${checkingUpdate ? 'animate-spin' : ''}`} />
+            <span>{checkingUpdate ? t.checkingUpdates : t.checkUpdates}</span>
+          </button>
           <button
             type="button"
             onClick={onOpenChangelog}

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 export const SEEN_VERSION_KEY = 'madar_seen_version';
 
 export interface ChangelogEntry {
@@ -12,6 +12,23 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.2.1',
+    dateFa: '۲۷ آذر ۱۴۰۵',
+    dateEn: 'Dec 18, 2026',
+    titleFa: 'بهبود پایداری آپدیت و کش PWA',
+    titleEn: 'PWA Update & Cache Reliability Fix',
+    itemsFa: [
+      'رفع تداخل فایل favicon در لیست کش سرویس‌ورکر تا نصب و آپدیت نسخه جدید با خطا متوقف نشود.',
+      'بررسی خودکار و بدون‌کش نسخه جدید هنگام بازگشت به برنامه و افزودن دکمه «بررسی آپدیت» در تنظیمات.',
+      'نمایش شماره نسخه در صفحه ورود برای اطمینان از اجرای آخرین نسخه منتشرشده.',
+    ],
+    itemsEn: [
+      'Removed missing favicon.ico from the service worker precache manifest so installs and updates never fail.',
+      'Added no-store update checks on focus/foreground plus a manual "Check Updates" button in Settings.',
+      'Displayed the current version badge on the sign-in screen for instant verification.',
+    ],
+  },
   {
     version: '1.2.0',
     dateFa: '۲۷ آذر ۱۴۰۵',

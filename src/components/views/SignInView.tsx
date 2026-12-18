@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { Compass, Globe, Moon, Smartphone, Sun, TrendingUp } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { usePreferences } from '../../hooks/usePreferences';
+import { toLocalDigits } from '../../lib/calendar';
+import { APP_VERSION } from '../../lib/changelog';
 import { PWAInstallButton } from '../pwa/PWAControls';
 import { BrandMark } from '../ui/Primitives';
 
@@ -20,13 +22,16 @@ export const SignInView: React.FC = () => {
         <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
           <BrandMark size={26} />
           <span className="text-lg font-bold tracking-tight text-ink">{t.brand}</span>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-accent-soft text-accent tabular-nums">
+            v{toLocalDigits(APP_VERSION, lang)}
+          </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <PWAInstallButton variant="compact" />
           <button
             type="button"
             onClick={toggleLang}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border border-line text-xs font-medium text-ink-secondary hover:bg-elevated transition-colors whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-full border border-line bg-surface/60 text-xs font-medium text-ink-secondary hover:bg-elevated transition-colors whitespace-nowrap"
           >
             <Globe className="h-3.5 w-3.5" />
             <span>{lang === 'fa' ? 'English' : 'فارسی'}</span>
@@ -34,7 +39,7 @@ export const SignInView: React.FC = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-line text-ink-secondary hover:bg-elevated transition-colors"
+            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full border border-line bg-surface/60 text-ink-secondary hover:bg-elevated transition-colors"
             aria-label={t.themeLabel}
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -63,7 +68,7 @@ export const SignInView: React.FC = () => {
                 type="button"
                 onClick={() => void signInWithGoogle()}
                 disabled={signingIn}
-                className="min-h-[50px] px-7 rounded-2xl bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2.5 shadow-sm whitespace-nowrap"
+                className="min-h-[50px] px-7 rounded-full bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2.5 shadow-md whitespace-nowrap"
               >
                 <svg className="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path

@@ -233,6 +233,9 @@ export const UI_TEXT = {
     whitelistAddedToast: 'ایمیل به لیست مجاز اضافه شد.',
     whitelistRemovedToast: 'ایمیل از لیست مجاز حذف شد.',
     invalidEmailError: 'لطفاً یک ایمیل معتبر وارد کنید.',
+    checkUpdates: 'بررسی آپدیت',
+    checkingUpdates: 'در حال بررسی...',
+    upToDateToast: 'شما از آخرین نسخه استفاده می‌کنید.',
   },
   en: {
     brand: 'Madar',
@@ -444,6 +447,9 @@ export const UI_TEXT = {
     whitelistAddedToast: 'Email added to allowlist.',
     whitelistRemovedToast: 'Email removed from allowlist.',
     invalidEmailError: 'Please enter a valid email address.',
+    checkUpdates: 'Check Updates',
+    checkingUpdates: 'Checking...',
+    upToDateToast: 'You are on the latest version.',
   },
 } as const;
 

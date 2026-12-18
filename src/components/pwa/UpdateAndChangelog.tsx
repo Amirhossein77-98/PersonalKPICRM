@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
@@ -6,20 +6,74 @@ import { usePreferences } from '../../hooks/usePreferences';
 import { APP_VERSION, CHANGELOG, SEEN_VERSION_KEY } from '../../lib/changelog';
 import { toLocalDigits } from '../../lib/calendar';
 
+export async function triggerSwUpdateCheck(): Promise<'update-found' | 'up-to-date' | 'unsupported'> {
+  if (!('serviceWorker' in navigator)) return 'unsupported';
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return 'unsupported';
+    const scriptUrl = reg.active?.scriptURL || reg.waiting?.scriptURL || '/sw.js';
+    try {
+      await fetch(scriptUrl, {
+        cache: 'no-store',
+        headers: { cache: 'no-store', 'cache-control': 'no-cache' },
+      });
+    } catch {
+      // Offline or blocked — still attempt update check below
+    }
+    await reg.update();
+    if (reg.waiting || reg.installing) return 'update-found';
+    return 'up-to-date';
+  } catch {
+    return 'unsupported';
+  }
+}
+
 export const PWAUpdatePrompt: React.FC = () => {
   const { t, dir } = usePreferences();
   const [updating, setUpdating] = useState(false);
+  const swRegRef = useRef<ServiceWorkerRegistration | null>(null);
+  const swUrlRef = useRef<string>('/sw.js');
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
-    onRegisteredSW(_swUrl, r) {
+    onRegisteredSW(swUrl, r) {
       if (!r) return;
-      // Check for updates periodically while app stays open (hourly)
+      swRegRef.current = r;
+      swUrlRef.current = swUrl;
+
+      const checkNoStore = async () => {
+        if (r.installing) return;
+        if ('connection' in navigator && !navigator.onLine) return;
+        try {
+          const resp = await fetch(swUrl, {
+            cache: 'no-store',
+            headers: {
+              cache: 'no-store',
+              'cache-control': 'no-cache',
+            },
+          });
+          if (resp?.status === 200) {
+            await r.update();
+          }
+        } catch {
+          // ignore transient offline errors
+        }
+      };
+
+      // Check shortly after boot, then every 10 minutes
+      window.setTimeout(() => {
+        void checkNoStore();
+      }, 3000);
       window.setInterval(() => {
-        void r.update();
-      }, 60 * 60 * 1000);
+        void checkNoStore();
+      }, 10 * 60 * 1000);
+
+      // If an updated worker is already waiting when opening the app, surface prompt right away
+      if (r.waiting) {
+        setNeedRefresh(true);
+      }
     },
     onRegisterError(err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -28,11 +82,43 @@ export const PWAUpdatePrompt: React.FC = () => {
     },
   });
 
+  useEffect(() => {
+    const onActive = () => {
+      if (document.visibilityState !== 'visible') return;
+      const r = swRegRef.current;
+      if (!r) return;
+      if (r.waiting) {
+        setNeedRefresh(true);
+        return;
+      }
+      void fetch(swUrlRef.current, {
+        cache: 'no-store',
+        headers: { cache: 'no-store', 'cache-control': 'no-cache' },
+      })
+        .then((resp) => {
+          if (resp?.status === 200) return r.update();
+          return undefined;
+        })
+        .catch(() => undefined);
+    };
+
+    window.addEventListener('focus', onActive);
+    document.addEventListener('visibilitychange', onActive);
+    return () => {
+      window.removeEventListener('focus', onActive);
+      document.removeEventListener('visibilitychange', onActive);
+    };
+  }, [setNeedRefresh]);
+
   const handleApplyUpdate = async () => {
     setUpdating(true);
+    const reloadTimer = window.setTimeout(() => {
+      window.location.reload();
+    }, 1500);
     try {
       await updateServiceWorker(true);
     } catch {
+      window.clearTimeout(reloadTimer);
       window.location.reload();
     }
   };

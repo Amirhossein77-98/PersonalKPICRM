@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { Database, Globe, LogOut, Moon, Plus, RefreshCw, ShieldCheck, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { BOOTSTRAP_ADMIN_EMAIL, useAuth } from '../../hooks/useAuth';
+import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { toLocalDigits } from '../../lib/calendar';
@@ -48,10 +49,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     savePreferencesRemote,
     saveCategory,
     deleteCategory,
-    loadSampleData,
     clearSampleData,
     pushToast,
   } = useWorkspace();
+  const { loadSampleGoalTree } = useGoalTree();
 
   const [currInput, setCurrInput] = useState(defaultCurrency);
   const [showAddCat, setShowAddCat] = useState(false);
@@ -165,7 +166,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setBusySample(true);
     try {
       if (hasSampleData) await clearSampleData();
-      else await loadSampleData();
+      else await loadSampleGoalTree();
     } finally {
       setBusySample(false);
     }

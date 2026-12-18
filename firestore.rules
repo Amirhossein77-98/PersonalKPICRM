@@ -211,6 +211,45 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidSprint(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        isValidId(data.goalId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 400 &&
+        isValidDateKey(data.startDate) &&
+        isValidDateKey(data.endDate) &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        isValidStatus(data.status) &&
+        data.isSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        isValidId(data.goalId) &&
+        isValidId(data.sprintId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.note is string && data.note.size() <= 400 &&
+        data.kind in ['check', 'progress'] &&
+        data.targetValue is number && data.targetValue >= 1 && data.targetValue <= 1000000000 &&
+        data.currentValue is number && data.currentValue >= 0 && data.currentValue <= 1000000000 &&
+        data.unitLabel is string && data.unitLabel.size() <= 24 &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.xp is number && data.xp >= 5 && data.xp <= 200 &&
+        isValidDateKey(data.dueDate) &&
+        data.completed is bool &&
+        (data.completedDate == '' || isValidDateKey(data.completedDate)) &&
+        isValidStatus(data.status) &&
+        data.isSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Whitelist Allowlist (admin-managed, users may only check their own entry)
     match /allowlist/{emailKey} {
       allow get: if isValidEmailKey(emailKey) && isVerified() && (isAdmin() || emailKey == userEmailLower());
@@ -362,7 +401,7 @@ service cloud.firestore {
         allow delete: if isValidId(uid) && isValidId(checkinId) && isAuthorizedOwner(uid);
       }
 
-      // Interconnected Links
+      // Interconnected Links (legacy compatibility)
       match /links/{linkId} {
         allow get: if isValidId(uid) && isValidId(linkId) && isOwner(uid) && isAllowlisted();
         allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
@@ -374,6 +413,53 @@ service cloud.firestore {
           isValidLink(incoming(), uid);
         allow update: if false;
         allow delete: if isValidId(uid) && isValidId(linkId) && isAuthorizedOwner(uid);
+      }
+
+      // Sprints (phases inside a Goal)
+      match /sprints/{sprintId} {
+        allow get: if isValidId(uid) && isValidId(sprintId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(sprintId) &&
+          isAuthorizedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'goalId', 'title', 'description', 'startDate', 'endDate', 'order', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'goalId', 'title', 'description', 'startDate', 'endDate', 'order', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isValidSprint(incoming(), uid);
+        allow update: if isValidId(uid) && isValidId(sprintId) &&
+          isAuthorizedOwner(uid) &&
+          isValidSprint(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().goalId == existing().goalId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'startDate', 'endDate', 'order', 'status', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(sprintId) && isAuthorizedOwner(uid);
+      }
+
+      // Tasks (actionable items inside a Sprint)
+      match /tasks/{taskId} {
+        allow get: if isValidId(uid) && isValidId(taskId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(taskId) &&
+          isAuthorizedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'goalId', 'sprintId', 'title', 'note', 'kind', 'targetValue', 'currentValue', 'unitLabel', 'difficulty', 'xp', 'dueDate', 'completed', 'completedDate', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'goalId', 'sprintId', 'title', 'note', 'kind', 'targetValue', 'currentValue', 'unitLabel', 'difficulty', 'xp', 'dueDate', 'completed', 'completedDate', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isValidTask(incoming(), uid);
+        allow update: if isValidId(uid) && isValidId(taskId) &&
+          isAuthorizedOwner(uid) &&
+          isValidTask(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().goalId == existing().goalId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'note', 'kind', 'targetValue', 'currentValue', 'unitLabel', 'difficulty', 'xp', 'dueDate', 'completed', 'completedDate', 'status', 'sprintId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedDate', 'currentValue', 'status', 'updatedAt'])
+          );
+        allow delete: if isValidId(uid) && isValidId(taskId) && isAuthorizedOwner(uid);
       }
     }
   }

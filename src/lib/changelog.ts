@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.1';
+export const APP_VERSION = '2.0.0';
 export const SEEN_VERSION_KEY = 'madar_seen_version';
 
 export interface ChangelogEntry {
@@ -12,6 +12,25 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.0.0',
+    dateFa: '۲۷ آذر ۱۴۰۵',
+    dateEn: 'Dec 18, 2026',
+    titleFa: 'ساختار ساده هدف ← اسپرینت ← تسک و گیمیفیکیشن',
+    titleEn: 'Simple Goal → Sprint → Task & Gamification',
+    itemsFa: [
+      'حذف پیچیدگی قبلی و جایگزینی با ساختار واضح ۳ مرحله‌ای: هدف بزرگ ← اسپرینت ← تسک.',
+      'آپدیت مستقیم پیشرفت روی هر تسک (یک کلیک برای تیک‌زدن یا دکمه +۱/+۵ برای تسک‌های عددی) با محاسبه خودکار درصد اسپرینت و هدف.',
+      'افزودن امتیاز (XP)، سطح‌بندی (Level)، زنجیره روزانه (Streak)، ۸ نشان افتخار و جشن کوچک هنگام تکمیل تسک‌ها!',
+      'قالب‌های آماده شروع سریع برای ساخت هدف، اسپرینت و تسک در چند ثانیه.',
+    ],
+    itemsEn: [
+      'Replaced confusing multi-entity tracking with a simple 3-level tree: Goal → Sprint → Task.',
+      'Update progress directly on every task (one-tap check or inline +1/+5 pills) with automatic Sprint and Goal rollups.',
+      'Added XP points, Levels, daily Streaks, 8 unlockable Badges, and celebratory completion feedback.',
+      'One-tap starter templates to launch a Goal with Sprints and Tasks in seconds.',
+    ],
+  },
   {
     version: '1.2.1',
     dateFa: '۲۷ آذر ۱۴۰۵',

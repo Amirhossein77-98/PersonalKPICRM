@@ -45,7 +45,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          cacheId: 'madar-v1.2.1',
+          cacheId: 'madar-v2.0.0',
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,png,svg,jpg,woff,woff2}'],

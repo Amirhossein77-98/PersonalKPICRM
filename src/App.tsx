@@ -1,20 +1,21 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { EntityFormSheet, type EntityFormMode } from './components/forms/EntityFormSheet';
-import { QuickCheckInSheet } from './components/forms/QuickCheckInSheet';
+import { SimpleEntitySheets, type SimpleSheetMode } from './components/forms/SimpleEntitySheets';
 import { AppShell } from './components/layout/AppShell';
 import { ChangelogModal, PWAUpdatePrompt } from './components/pwa/UpdateAndChangelog';
+import { CelebrationBurst } from './components/ui/CelebrationBurst';
 import { AppErrorBoundary, BrandMark, ToastStack } from './components/ui/Primitives';
 import { AccessRestrictedView } from './components/views/AccessRestrictedView';
-import { AnalyticsView } from './components/views/AnalyticsView';
-import { GoalsView } from './components/views/GoalsView';
+import { ProgressView } from './components/views/ProgressView';
 import { SettingsView } from './components/views/SettingsView';
 import { SignInView } from './components/views/SignInView';
-import { TodayView } from './components/views/TodayView';
+import { SimpleGoalsView } from './components/views/SimpleGoalsView';
+import { SimpleTodayView } from './components/views/SimpleTodayView';
 import { AuthProvider, useAuth } from './hooks/useAuth';
+import { GoalTreeProvider, useGoalTree } from './hooks/useGoalTree';
 import { PreferencesProvider, usePreferences } from './hooks/usePreferences';
 import { useWorkspace, WorkspaceProvider } from './hooks/useWorkspace';
-import type { AppTab, KPI, TargetItem } from './lib/types';
+import type { AppTab } from './lib/types';
 
 interface MadarWorkspaceProps {
   onOpenChangelog: () => void;
@@ -23,13 +24,12 @@ interface MadarWorkspaceProps {
 const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
   const { user } = useAuth();
   const { lang, theme, toggleTheme, toggleLang, setLang } = usePreferences();
-  const { toasts, dismissToast, savePreferencesRemote } = useWorkspace();
+  const { goals, toasts, dismissToast, savePreferencesRemote } = useWorkspace();
+  const { sprints, celebration, dismissCelebration } = useGoalTree();
 
   const [activeTab, setActiveTab] = useState<AppTab>('today');
-  const [analyticsFocusKpiId, setAnalyticsFocusKpiId] = useState<string | undefined>(undefined);
-  const [formMode, setFormMode] = useState<EntityFormMode>(null);
-  const [checkInKpi, setCheckInKpi] = useState<KPI | null>(null);
-  const [checkInTarget, setCheckInTarget] = useState<TargetItem | null>(null);
+  const [focusGoalId, setFocusGoalId] = useState<string | undefined>(undefined);
+  const [sheetMode, setSheetMode] = useState<SimpleSheetMode>(null);
 
   const handleToggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -48,12 +48,22 @@ const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
     if (user) void savePreferencesRemote({ lang: next });
   };
 
+  // Smart '+' button: if user has a goal+sprint, open New Task; otherwise open New Goal
+  const handleQuickAdd = () => {
+    const hasGoalAndSprint = goals.some((g) => g.status !== 'archived') && sprints.length > 0;
+    if (hasGoalAndSprint) {
+      setSheetMode({ kind: 'task' });
+    } else {
+      setSheetMode({ kind: 'goal' });
+    }
+  };
+
   return (
     <>
       <AppShell
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onQuickAdd={() => setFormMode({ kind: 'kpi' })}
+        onQuickAdd={handleQuickAdd}
         onToggleTheme={handleToggleTheme}
         onToggleLang={handleToggleLang}
       >
@@ -66,40 +76,30 @@ const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
             {activeTab === 'today' && (
-              <TodayView
-                onOpenCheckInKpi={(k) => setCheckInKpi(k)}
-                onOpenCheckInTarget={(ti) => setCheckInTarget(ti)}
-                onEditGoal={(g) => setFormMode({ kind: 'goal', item: g })}
-                onEditKpi={(k) => setFormMode({ kind: 'kpi', item: k })}
-                onEditTarget={(ti) => setFormMode({ kind: 'target', item: ti })}
-                onCreateFirst={() => setFormMode({ kind: 'goal' })}
-                onQuickCreate={(kind) => setFormMode({ kind })}
-                onOpenAnalytics={(kpiId) => {
-                  setAnalyticsFocusKpiId(kpiId);
-                  setActiveTab('analytics');
+              <SimpleTodayView
+                onNewGoal={() => setSheetMode({ kind: 'goal' })}
+                onNewTask={(goalId, sprintId) => setSheetMode({ kind: 'task', goalId, sprintId })}
+                onEditTask={(task) => setSheetMode({ kind: 'task', item: task })}
+                onOpenGoalInTree={(gid) => {
+                  setFocusGoalId(gid);
+                  setActiveTab('goals');
                 }}
               />
             )}
 
             {activeTab === 'goals' && (
-              <GoalsView
-                onNewGoal={() => setFormMode({ kind: 'goal' })}
-                onNewKpi={() => setFormMode({ kind: 'kpi' })}
-                onNewTarget={() => setFormMode({ kind: 'target' })}
-                onNewLink={() => setFormMode({ kind: 'link' })}
-                onEditGoal={(g) => setFormMode({ kind: 'goal', item: g })}
-                onEditKpi={(k) => setFormMode({ kind: 'kpi', item: k })}
-                onEditTarget={(ti) => setFormMode({ kind: 'target', item: ti })}
-                onCheckInKpi={(k) => setCheckInKpi(k)}
+              <SimpleGoalsView
+                focusGoalId={focusGoalId}
+                onNewGoal={() => setSheetMode({ kind: 'goal' })}
+                onEditGoal={(goal) => setSheetMode({ kind: 'goal', item: goal })}
+                onNewSprint={(goalId) => setSheetMode({ kind: 'sprint', goalId })}
+                onEditSprint={(sprint) => setSheetMode({ kind: 'sprint', item: sprint })}
+                onNewTask={(goalId, sprintId) => setSheetMode({ kind: 'task', goalId, sprintId })}
+                onEditTask={(task) => setSheetMode({ kind: 'task', item: task })}
               />
             )}
 
-            {activeTab === 'analytics' && (
-              <AnalyticsView
-                initialKpiId={analyticsFocusKpiId}
-                onCheckInKpi={(k) => setCheckInKpi(k)}
-              />
-            )}
+            {activeTab === 'analytics' && <ProgressView />}
 
             {activeTab === 'settings' && (
               <SettingsView
@@ -112,21 +112,8 @@ const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
         </AnimatePresence>
       </AppShell>
 
-      <QuickCheckInSheet
-        kpi={checkInKpi}
-        target={checkInTarget}
-        onClose={() => {
-          setCheckInKpi(null);
-          setCheckInTarget(null);
-        }}
-      />
-
-      <EntityFormSheet
-        mode={formMode}
-        onChangeKind={(kind) => setFormMode({ kind })}
-        onClose={() => setFormMode(null)}
-      />
-
+      <SimpleEntitySheets mode={sheetMode} onClose={() => setSheetMode(null)} />
+      <CelebrationBurst event={celebration} onDismiss={dismissCelebration} />
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </>
   );
@@ -157,7 +144,9 @@ const AuthGate: React.FC = () => {
 
     return (
       <WorkspaceProvider>
-        <MadarWorkspace onOpenChangelog={() => setChangelogOpen(true)} />
+        <GoalTreeProvider>
+          <MadarWorkspace onOpenChangelog={() => setChangelogOpen(true)} />
+        </GoalTreeProvider>
       </WorkspaceProvider>
     );
   };

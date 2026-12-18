@@ -1,7 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import {
-  BarChart3,
   CalendarCheck2,
   Compass,
   Globe,
@@ -9,6 +8,7 @@ import {
   Plus,
   Settings,
   Sun,
+  Trophy,
 } from 'lucide-react';
 import { usePreferences } from '../../hooks/usePreferences';
 import type { AppTab } from '../../lib/types';
@@ -37,7 +37,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const navItems: Array<{ id: AppTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'today', label: t.navToday, icon: CalendarCheck2 },
     { id: 'goals', label: t.navGoals, icon: Compass },
-    { id: 'analytics', label: t.navAnalytics, icon: BarChart3 },
+    { id: 'analytics', label: t.navProgress, icon: Trophy },
     { id: 'settings', label: t.navSettings, icon: Settings },
   ];
 

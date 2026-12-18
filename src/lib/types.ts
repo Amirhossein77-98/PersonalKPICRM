@@ -124,4 +124,44 @@ export interface EntityLink {
   createdAt?: unknown;
 }
 
+export type TaskKind = 'check' | 'progress';
+export type TaskDifficulty = 'easy' | 'medium' | 'hard';
+
+export interface Sprint {
+  id: string;
+  ownerId: string;
+  goalId: string;
+  title: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  order: number;
+  status: EntityStatus;
+  isSample: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface TaskItem {
+  id: string;
+  ownerId: string;
+  goalId: string;
+  sprintId: string;
+  title: string;
+  note: string;
+  kind: TaskKind;
+  targetValue: number;
+  currentValue: number;
+  unitLabel: string;
+  difficulty: TaskDifficulty;
+  xp: number;
+  dueDate: string;
+  completed: boolean;
+  completedDate: string; // '' if not completed, YYYY-MM-DD when completed
+  status: EntityStatus;
+  isSample: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export type AppTab = 'today' | 'goals' | 'analytics' | 'settings';

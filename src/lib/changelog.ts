@@ -1,0 +1,51 @@
+export const APP_VERSION = '1.2.0';
+export const SEEN_VERSION_KEY = 'madar_seen_version';
+
+export interface ChangelogEntry {
+  version: string;
+  dateFa: string;
+  dateEn: string;
+  titleFa: string;
+  titleEn: string;
+  itemsFa: string[];
+  itemsEn: string[];
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.2.0',
+    dateFa: '۲۷ آذر ۱۴۰۵',
+    dateEn: 'Dec 18, 2026',
+    titleFa: 'آپدیت هوشمند، طراحی شیشه‌ای کپسولی و دسترسی لیست مجاز',
+    titleEn: 'Smart Updates, Frosted Pill UI & Whitelist Access',
+    itemsFa: [
+      'اعلان درون‌برنامه‌ای هنگام انتشار نسخه جدید به همراه دکمه «اعمال آپدیت» و نمایش یک‌باره‌ی تغییرات نسخه.',
+      'ظاهر جدیدتر و روان‌تر با نوارها و دکمه‌های کپسولی (Pill-shape) و شیشه مات عمیق‌تر.',
+      'نوار دسترسی سریع در صفحه «امروز» برای ثبت ساده‌تر هدف، KPI، تارگت و پیوند.',
+      'سیستم ورود امن مبتنی بر لیست مجاز (Whitelist) با امکان مدیریت مستقیم ایمیل‌ها توسط مدیر.',
+    ],
+    itemsEn: [
+      'In-app update prompt with one-tap "Apply Update" button and a one-time post-update changelog popup.',
+      'Refined visual polish featuring more pill-shaped bars and layered frosted glass surfaces.',
+      'Quick-action pill bar on the Today view for faster creation of Goals, KPIs, Targets, and Links.',
+      'Whitelist-based access control with in-app email allowlist management for admins.',
+    ],
+  },
+  {
+    version: '1.1.0',
+    dateFa: '۲۷ آذر ۱۴۰۵',
+    dateEn: 'Dec 18, 2026',
+    titleFa: 'تقویم شمسی واقعی و راهنمای انواع',
+    titleEn: 'Jalali Calendar Picker & Type Guide',
+    itemsFa: [
+      'انتخابگر تاریخ دوزبانه با تقویم کامل شمسی (شنبه تا جمعه) و گزینه‌های سریع.',
+      'رفع مشکل بارگذاری تب «امروز» و نمایش پیام و دکمه تلاش مجدد در صورت خطا.',
+      'افزودن توضیح کوتاه و مثال برای هدف، KPI، تارگت و پیوند.',
+    ],
+    itemsEn: [
+      'Bilingual interactive calendar picker with full Jalali (Shamsi) and Gregorian support.',
+      'Fixed Today tab loading sync with explicit retry recovery.',
+      'Added short descriptions and examples for Goals, KPIs, Targets, and Links.',
+    ],
+  },
+];

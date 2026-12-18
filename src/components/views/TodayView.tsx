@@ -33,6 +33,7 @@ interface TodayViewProps {
   onEditKpi: (kpi: KPI) => void;
   onEditTarget: (target: TargetItem) => void;
   onCreateFirst: () => void;
+  onQuickCreate: (kind: 'goal' | 'kpi' | 'target' | 'link') => void;
   onOpenAnalytics: (kpiId?: string) => void;
 }
 
@@ -43,6 +44,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onEditKpi,
   onEditTarget,
   onCreateFirst,
+  onQuickCreate,
   onOpenAnalytics,
 }) => {
   const { t, lang } = usePreferences();
@@ -116,7 +118,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <button
             type="button"
             onClick={retrySync}
-            className="min-h-[38px] px-4 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 whitespace-nowrap shrink-0"
+            className="min-h-[38px] px-4 rounded-full bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 whitespace-nowrap shrink-0"
           >
             {t.retryLabel}
           </button>
@@ -133,7 +135,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </h1>
         </div>
 
-        {/* Horizontal Interactive Date Scroller */}
+        {/* Horizontal Interactive Date Pill Scroller */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {dateStrip.map((d) => {
             const active = d.dateKey === selectedDate;
@@ -142,11 +144,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 key={d.dateKey}
                 type="button"
                 onClick={() => setSelectedDate(d.dateKey)}
-                className={`min-w-[44px] min-h-[54px] px-2.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition-colors shrink-0 ${
+                className={`min-w-[46px] min-h-[56px] px-2.5 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all shrink-0 ${
                   active
-                    ? 'bg-accent text-on-accent shadow-xs'
+                    ? 'bg-accent text-on-accent shadow-md'
                     : d.isToday
-                      ? 'bg-accent-soft text-accent'
+                      ? 'bg-accent-soft text-accent border border-accent/25'
                       : 'surface-card text-ink-secondary hover:bg-elevated'
                 }`}
               >
@@ -156,6 +158,31 @@ export const TodayView: React.FC<TodayViewProps> = ({
             );
           })}
         </div>
+      </div>
+
+      {/* User-Friendly Quick Create Pill Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        <span className="text-[11px] font-semibold text-ink-muted whitespace-nowrap shrink-0 pe-1">
+          {t.quickStartBar}:
+        </span>
+        {(
+          [
+            { kind: 'goal' as const, label: t.addGoal },
+            { kind: 'kpi' as const, label: t.addKpi },
+            { kind: 'target' as const, label: t.addTarget },
+            { kind: 'link' as const, label: t.addLink },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.kind}
+            type="button"
+            onClick={() => onQuickCreate(item.kind)}
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 rounded-full glass-card text-xs font-semibold text-ink hover:border-accent/40 hover:text-accent active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+          >
+            <Plus className="h-3.5 w-3.5 text-accent" />
+            <span>{item.label}</span>
+          </button>
+        ))}
       </div>
 
       {isEmpty ? (
@@ -175,7 +202,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="rounded-3xl surface-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
+            className="rounded-3xl glass-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
           >
             <div className="flex items-center gap-5">
               <ProgressRing value={overallSummary.avg} size={86} strokeWidth={7}>
@@ -246,9 +273,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           type="button"
                           onClick={() => void toggleTargetDate(target.id, selectedDate)}
                           aria-label={done ? t.doneToday : t.markDone}
-                          className={`min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center transition-all shrink-0 active:scale-95 ${
+                          className={`min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center transition-all shrink-0 active:scale-95 ${
                             done
-                              ? 'bg-emerald-500 text-white'
+                              ? 'bg-emerald-500 text-white shadow-sm'
                               : 'border border-line bg-elevated/60 text-ink-muted hover:border-accent hover:text-accent'
                           }`}
                         >
@@ -288,7 +315,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenCheckInTarget(target)}
-                            className="min-h-[38px] px-3 rounded-xl text-xs font-medium text-accent bg-accent-soft hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+                            className="min-h-[36px] px-3.5 rounded-full text-xs font-semibold text-accent bg-accent-soft hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
                           >
                             {t.logValue}
                           </button>
@@ -386,7 +413,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onEditKpi(kpi)}
-                              className="min-h-[36px] min-w-[36px] rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated transition-colors"
+                              className="min-h-[36px] min-w-[36px] rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated transition-colors"
                               aria-label={t.edit}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -394,7 +421,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenCheckInKpi(kpi)}
-                              className="min-h-[36px] inline-flex items-center gap-1 px-3 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+                              className="min-h-[36px] inline-flex items-center gap-1 px-3.5 rounded-full bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
                             >
                               <Plus className="h-3.5 w-3.5" />
                               <span>{t.logValue}</span>

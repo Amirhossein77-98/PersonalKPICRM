@@ -135,6 +135,18 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "sourceType", "sourceId", "targetType", "targetId", "weight", "relation", "isSample", "createdAt"]
+    },
+    "AllowlistEntry": {
+      "title": "AllowlistEntry",
+      "description": "Approved email entry allowed to sign in and access Madar.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 160, "pattern": "^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$" },
+        "label": { "type": "string", "maxLength": 80 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "label", "addedBy", "createdAt"]
     }
   },
   "firestore": {
@@ -165,6 +177,10 @@
     "/users/{uid}/links/{linkId}": {
       "schema": { "$ref": "#/entities/EntityLink" },
       "description": "Weighted cross-category links between goals, targets, and KPIs."
+    },
+    "/allowlist/{emailKey}": {
+      "schema": { "$ref": "#/entities/AllowlistEntry" },
+      "description": "Admin-managed email whitelist gating authentication access."
     }
   }
 }

@@ -13,15 +13,30 @@ service cloud.firestore {
     }
 
     function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isVerified() && userEmailLower() == 'amirsteinbeckdon@gmail.com';
+    }
+
+    function isAllowlisted() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/allowlist/$(userEmailLower()))
+      );
     }
 
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    function isVerifiedOwner(uid) {
-      return isVerified() && request.auth.uid == uid;
+    function isAuthorizedOwner(uid) {
+      return isVerified() && request.auth.uid == uid && isAllowlisted();
     }
 
     function incoming() {
@@ -34,6 +49,13 @@ service cloud.firestore {
 
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(emailKey) {
+      return emailKey is string &&
+        emailKey.size() >= 5 &&
+        emailKey.size() <= 160 &&
+        emailKey.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
     }
 
     function isValidDateKey(val) {
@@ -61,6 +83,16 @@ service cloud.firestore {
     }
 
     // Validation blueprints
+    function isValidAllowlistEntry(data, emailKey) {
+      return isValidEmailKey(data.email) &&
+        data.email == emailKey &&
+        data.label is string &&
+        data.label.size() <= 80 &&
+        isValidId(data.addedBy) &&
+        data.addedBy == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
     function isValidUserProfile(data, uid) {
       return data.ownerId is string &&
         data.ownerId == uid &&
@@ -179,19 +211,40 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    // User profile (preferences only, no PII)
+    // Whitelist Allowlist (admin-managed, users may only check their own entry)
+    match /allowlist/{emailKey} {
+      allow get: if isValidEmailKey(emailKey) && isVerified() && (isAdmin() || emailKey == userEmailLower());
+      allow list: if isAdmin();
+      allow create: if isValidEmailKey(emailKey) &&
+        isAdmin() &&
+        incoming().keys().hasAll(['email', 'label', 'addedBy', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'label', 'addedBy', 'createdAt']) &&
+        incoming().createdAt == request.time &&
+        isValidAllowlistEntry(incoming(), emailKey);
+      allow update: if isValidEmailKey(emailKey) &&
+        isAdmin() &&
+        isValidAllowlistEntry(incoming(), emailKey) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label']);
+      allow delete: if isValidEmailKey(emailKey) &&
+        isAdmin() &&
+        emailKey != 'amirsteinbeckdon@gmail.com';
+    }
+
+    // User profile (preferences only, gated by allowlist)
     match /users/{uid} {
-      allow get: if isValidId(uid) && isOwner(uid);
+      allow get: if isValidId(uid) && isOwner(uid) && isAllowlisted();
       allow list: if false;
       allow create: if isValidId(uid) &&
-        isVerifiedOwner(uid) &&
+        isAuthorizedOwner(uid) &&
         incoming().keys().hasAll(['ownerId', 'lang', 'theme', 'defaultCurrency', 'seededSample', 'createdAt', 'updatedAt']) &&
         incoming().keys().hasOnly(['ownerId', 'lang', 'theme', 'defaultCurrency', 'seededSample', 'createdAt', 'updatedAt']) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         isValidUserProfile(incoming(), uid);
       allow update: if isValidId(uid) &&
-        isVerifiedOwner(uid) &&
+        isAuthorizedOwner(uid) &&
         isValidUserProfile(incoming(), uid) &&
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
@@ -204,38 +257,38 @@ service cloud.firestore {
 
       // Custom Categories
       match /categories/{categoryId} {
-        allow get: if isValidId(uid) && isValidId(categoryId) && isOwner(uid);
-        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(uid) && isValidId(categoryId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
         allow create: if isValidId(uid) && isValidId(categoryId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           incoming().keys().hasAll(['ownerId', 'nameFa', 'nameEn', 'color', 'icon', 'sortOrder', 'createdAt', 'updatedAt']) &&
           incoming().keys().hasOnly(['ownerId', 'nameFa', 'nameEn', 'color', 'icon', 'sortOrder', 'createdAt', 'updatedAt']) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           isValidCategory(incoming(), uid);
         allow update: if isValidId(uid) && isValidId(categoryId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           isValidCategory(incoming(), uid) &&
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly(['nameFa', 'nameEn', 'color', 'icon', 'sortOrder', 'updatedAt']);
-        allow delete: if isValidId(uid) && isValidId(categoryId) && isVerifiedOwner(uid);
+        allow delete: if isValidId(uid) && isValidId(categoryId) && isAuthorizedOwner(uid);
       }
 
       // Goals
       match /goals/{goalId} {
-        allow get: if isValidId(uid) && isValidId(goalId) && isOwner(uid);
-        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(uid) && isValidId(goalId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
         allow create: if isValidId(uid) && isValidId(goalId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           incoming().keys().hasAll(['ownerId', 'title', 'description', 'horizon', 'startDate', 'endDate', 'categoryIds', 'manualProgress', 'progressMode', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
           incoming().keys().hasOnly(['ownerId', 'title', 'description', 'horizon', 'startDate', 'endDate', 'categoryIds', 'manualProgress', 'progressMode', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           isValidGoal(incoming(), uid);
         allow update: if isValidId(uid) && isValidId(goalId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           isValidGoal(incoming(), uid) &&
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
@@ -244,22 +297,22 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'horizon', 'startDate', 'endDate', 'categoryIds', 'manualProgress', 'progressMode', 'status', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['manualProgress', 'status', 'updatedAt'])
           );
-        allow delete: if isValidId(uid) && isValidId(goalId) && isVerifiedOwner(uid);
+        allow delete: if isValidId(uid) && isValidId(goalId) && isAuthorizedOwner(uid);
       }
 
       // Targets
       match /targets/{targetId} {
-        allow get: if isValidId(uid) && isValidId(targetId) && isOwner(uid);
-        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(uid) && isValidId(targetId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
         allow create: if isValidId(uid) && isValidId(targetId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           incoming().keys().hasAll(['ownerId', 'title', 'description', 'recurrence', 'targetValue', 'currentValue', 'unitType', 'unitLabel', 'startDate', 'endDate', 'categoryIds', 'completedDates', 'streak', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
           incoming().keys().hasOnly(['ownerId', 'title', 'description', 'recurrence', 'targetValue', 'currentValue', 'unitType', 'unitLabel', 'startDate', 'endDate', 'categoryIds', 'completedDates', 'streak', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           isValidTarget(incoming(), uid);
         allow update: if isValidId(uid) && isValidId(targetId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           isValidTarget(incoming(), uid) &&
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
@@ -268,22 +321,22 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'recurrence', 'targetValue', 'currentValue', 'unitType', 'unitLabel', 'startDate', 'endDate', 'categoryIds', 'status', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['completedDates', 'streak', 'currentValue', 'status', 'updatedAt'])
           );
-        allow delete: if isValidId(uid) && isValidId(targetId) && isVerifiedOwner(uid);
+        allow delete: if isValidId(uid) && isValidId(targetId) && isAuthorizedOwner(uid);
       }
 
       // KPIs
       match /kpis/{kpiId} {
-        allow get: if isValidId(uid) && isValidId(kpiId) && isOwner(uid);
-        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(uid) && isValidId(kpiId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
         allow create: if isValidId(uid) && isValidId(kpiId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           incoming().keys().hasAll(['ownerId', 'title', 'description', 'unitType', 'unitLabel', 'direction', 'startValue', 'currentValue', 'targetValue', 'startDate', 'endDate', 'cadence', 'categoryIds', 'recentSnapshots', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
           incoming().keys().hasOnly(['ownerId', 'title', 'description', 'unitType', 'unitLabel', 'direction', 'startValue', 'currentValue', 'targetValue', 'startDate', 'endDate', 'cadence', 'categoryIds', 'recentSnapshots', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           isValidKpi(incoming(), uid);
         allow update: if isValidId(uid) && isValidId(kpiId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           isValidKpi(incoming(), uid) &&
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
@@ -292,35 +345,35 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'unitType', 'unitLabel', 'direction', 'startValue', 'currentValue', 'targetValue', 'startDate', 'endDate', 'cadence', 'categoryIds', 'status', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['currentValue', 'recentSnapshots', 'status', 'updatedAt'])
           );
-        allow delete: if isValidId(uid) && isValidId(kpiId) && isVerifiedOwner(uid);
+        allow delete: if isValidId(uid) && isValidId(kpiId) && isAuthorizedOwner(uid);
       }
 
       // Check-ins
       match /checkins/{checkinId} {
-        allow get: if isValidId(uid) && isValidId(checkinId) && isOwner(uid);
-        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(uid) && isValidId(checkinId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
         allow create: if isValidId(uid) && isValidId(checkinId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           incoming().keys().hasAll(['ownerId', 'entityType', 'entityId', 'value', 'delta', 'dateKey', 'note', 'createdAt']) &&
           incoming().keys().hasOnly(['ownerId', 'entityType', 'entityId', 'value', 'delta', 'dateKey', 'note', 'createdAt']) &&
           incoming().createdAt == request.time &&
           isValidCheckIn(incoming(), uid);
         allow update: if false;
-        allow delete: if isValidId(uid) && isValidId(checkinId) && isVerifiedOwner(uid);
+        allow delete: if isValidId(uid) && isValidId(checkinId) && isAuthorizedOwner(uid);
       }
 
       // Interconnected Links
       match /links/{linkId} {
-        allow get: if isValidId(uid) && isValidId(linkId) && isOwner(uid);
-        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(uid) && isValidId(linkId) && isOwner(uid) && isAllowlisted();
+        allow list: if isOwner(uid) && isAllowlisted() && existing().ownerId == request.auth.uid;
         allow create: if isValidId(uid) && isValidId(linkId) &&
-          isVerifiedOwner(uid) &&
+          isAuthorizedOwner(uid) &&
           incoming().keys().hasAll(['ownerId', 'sourceType', 'sourceId', 'targetType', 'targetId', 'weight', 'relation', 'isSample', 'createdAt']) &&
           incoming().keys().hasOnly(['ownerId', 'sourceType', 'sourceId', 'targetType', 'targetId', 'weight', 'relation', 'isSample', 'createdAt']) &&
           incoming().createdAt == request.time &&
           isValidLink(incoming(), uid);
         allow update: if false;
-        allow delete: if isValidId(uid) && isValidId(linkId) && isVerifiedOwner(uid);
+        allow delete: if isValidId(uid) && isValidId(linkId) && isAuthorizedOwner(uid);
       }
     }
   }

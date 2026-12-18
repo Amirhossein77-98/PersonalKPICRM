@@ -178,12 +178,12 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">{t.navGoals}</h1>
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-elevated shrink-0">
+          <div className="flex items-center gap-1 p-1 rounded-full glass-card shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                viewMode === 'list' ? 'bg-surface text-ink shadow-xs' : 'text-ink-secondary'
+              className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                viewMode === 'list' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -192,8 +192,8 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('map')}
-              className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                viewMode === 'map' ? 'bg-surface text-ink shadow-xs' : 'text-ink-secondary'
+              className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                viewMode === 'map' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               <GitBranch className="h-3.5 w-3.5" />
@@ -203,10 +203,10 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
           <button
             type="button"
             onClick={() => setShowGuide((v) => !v)}
-            className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               showGuide
                 ? 'border-accent/40 bg-accent-soft text-accent'
-                : 'border-line bg-surface text-ink-secondary hover:bg-elevated'
+                : 'border-line glass-card text-ink-secondary hover:bg-elevated'
             }`}
           >
             <HelpCircle className="h-3.5 w-3.5" />
@@ -215,7 +215,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
           <button
             type="button"
             onClick={onNewLink}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border border-line bg-surface text-xs font-semibold text-ink hover:bg-elevated transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full glass-card text-xs font-semibold text-ink hover:border-accent/40 transition-colors whitespace-nowrap shrink-0"
           >
             <Link2 className="h-3.5 w-3.5" />
             <span>{t.addLink}</span>
@@ -224,7 +224,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
       </div>
 
       {showGuide && (
-        <section className="rounded-2xl surface-card p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section className="rounded-3xl glass-card p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { key: 'goal', title: t.goal, desc: t.goalExplain, ex: t.goalExample, onAdd: onNewGoal, addLabel: t.addGoal },
             { key: 'kpi', title: t.kpi, desc: t.kpiExplain, ex: t.kpiExample, onAdd: onNewKpi, addLabel: t.addKpi },
@@ -261,7 +261,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full min-h-[44px] rounded-2xl surface-card ps-10 pe-4 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent"
+                className="w-full min-h-[44px] rounded-full glass-card ps-10 pe-5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
@@ -271,9 +271,9 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                   key={k}
                   type="button"
                   onClick={() => setKindFilter(k)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[36px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     kindFilter === k
-                      ? 'bg-accent text-on-accent'
+                      ? 'bg-accent text-on-accent shadow-xs'
                       : 'surface-card text-ink-secondary hover:bg-elevated'
                   }`}
                 >
@@ -284,7 +284,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCatFilter('all')}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[36px] px-4 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   catFilter === 'all'
                     ? 'bg-ink text-canvas'
                     : 'surface-card text-ink-secondary hover:bg-elevated'
@@ -297,9 +297,9 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setCatFilter(cat.id)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[36px] px-4 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     catFilter === cat.id
-                      ? 'text-white'
+                      ? 'text-white shadow-xs'
                       : 'surface-card text-ink-secondary hover:bg-elevated'
                   }`}
                   style={catFilter === cat.id ? { backgroundColor: cat.color } : undefined}
@@ -317,7 +317,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                 <button
                   type="button"
                   onClick={onNewGoal}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-xl bg-accent text-on-accent text-xs font-semibold"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full bg-accent text-on-accent text-xs font-semibold"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {t.addGoal}
@@ -325,7 +325,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                 <button
                   type="button"
                   onClick={onNewKpi}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-xl border border-line bg-surface text-ink text-xs font-semibold"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full border border-line bg-surface text-ink text-xs font-semibold"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {t.addKpi}
@@ -333,7 +333,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                 <button
                   type="button"
                   onClick={onNewTarget}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-xl border border-line bg-surface text-ink text-xs font-semibold"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full border border-line bg-surface text-ink text-xs font-semibold"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {t.addTarget}
@@ -462,7 +462,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onCheckInKpi(kpi)}
-                            className="min-h-[38px] px-3 rounded-xl bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 whitespace-nowrap shrink-0"
+                            className="min-h-[36px] px-4 rounded-full bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 whitespace-nowrap shrink-0"
                           >
                             {t.logValue}
                           </button>

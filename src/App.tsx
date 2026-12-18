@@ -3,7 +3,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { EntityFormSheet, type EntityFormMode } from './components/forms/EntityFormSheet';
 import { QuickCheckInSheet } from './components/forms/QuickCheckInSheet';
 import { AppShell } from './components/layout/AppShell';
+import { ChangelogModal, PWAUpdatePrompt } from './components/pwa/UpdateAndChangelog';
 import { AppErrorBoundary, BrandMark, ToastStack } from './components/ui/Primitives';
+import { AccessRestrictedView } from './components/views/AccessRestrictedView';
 import { AnalyticsView } from './components/views/AnalyticsView';
 import { GoalsView } from './components/views/GoalsView';
 import { SettingsView } from './components/views/SettingsView';
@@ -14,8 +16,12 @@ import { PreferencesProvider, usePreferences } from './hooks/usePreferences';
 import { useWorkspace, WorkspaceProvider } from './hooks/useWorkspace';
 import type { AppTab, KPI, TargetItem } from './lib/types';
 
-const MadarWorkspace: React.FC = () => {
-  const { user, authReady } = useAuth();
+interface MadarWorkspaceProps {
+  onOpenChangelog: () => void;
+}
+
+const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
+  const { user } = useAuth();
   const { lang, theme, toggleTheme, toggleLang, setLang } = usePreferences();
   const { toasts, dismissToast, savePreferencesRemote } = useWorkspace();
 
@@ -42,20 +48,6 @@ const MadarWorkspace: React.FC = () => {
     if (user) void savePreferencesRemote({ lang: next });
   };
 
-  if (!authReady) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-canvas">
-        <div className="animate-pulse">
-          <BrandMark size={40} />
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <SignInView />;
-  }
-
   return (
     <>
       <AppShell
@@ -81,6 +73,7 @@ const MadarWorkspace: React.FC = () => {
                 onEditKpi={(k) => setFormMode({ kind: 'kpi', item: k })}
                 onEditTarget={(ti) => setFormMode({ kind: 'target', item: ti })}
                 onCreateFirst={() => setFormMode({ kind: 'goal' })}
+                onQuickCreate={(kind) => setFormMode({ kind })}
                 onOpenAnalytics={(kpiId) => {
                   setAnalyticsFocusKpiId(kpiId);
                   setActiveTab('analytics');
@@ -112,6 +105,7 @@ const MadarWorkspace: React.FC = () => {
               <SettingsView
                 onToggleTheme={handleToggleTheme}
                 onSelectLang={handleSelectLang}
+                onOpenChangelog={onOpenChangelog}
               />
             )}
           </motion.div>
@@ -138,14 +132,54 @@ const MadarWorkspace: React.FC = () => {
   );
 };
 
+const AuthGate: React.FC = () => {
+  const { user, authReady, checkingAccess, isAllowlisted } = useAuth();
+  const [changelogOpen, setChangelogOpen] = useState(false);
+
+  const renderContent = () => {
+    if (!authReady || (user && checkingAccess)) {
+      return (
+        <div className="min-h-dvh flex items-center justify-center bg-canvas">
+          <div className="animate-pulse">
+            <BrandMark size={40} />
+          </div>
+        </div>
+      );
+    }
+
+    if (!user) {
+      return <SignInView />;
+    }
+
+    if (!isAllowlisted) {
+      return <AccessRestrictedView />;
+    }
+
+    return (
+      <WorkspaceProvider>
+        <MadarWorkspace onOpenChangelog={() => setChangelogOpen(true)} />
+      </WorkspaceProvider>
+    );
+  };
+
+  return (
+    <>
+      {renderContent()}
+      <PWAUpdatePrompt />
+      <ChangelogModal
+        forceOpen={changelogOpen}
+        onCloseForce={() => setChangelogOpen(false)}
+      />
+    </>
+  );
+};
+
 export default function App() {
   return (
     <AppErrorBoundary>
       <PreferencesProvider>
         <AuthProvider>
-          <WorkspaceProvider>
-            <MadarWorkspace />
-          </WorkspaceProvider>
+          <AuthGate />
         </AuthProvider>
       </PreferencesProvider>
     </AppErrorBoundary>

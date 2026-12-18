@@ -1,19 +1,44 @@
-import React, { useState } from 'react';
-import { Database, Globe, LogOut, Moon, Plus, Sun, Trash2 } from 'lucide-react';
-import { useAuth } from '../../hooks/useAuth';
+import React, { useEffect, useState } from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
+import { Database, Globe, LogOut, Moon, Plus, ShieldCheck, Sparkles, Sun, Trash2 } from 'lucide-react';
+import { BOOTSTRAP_ADMIN_EMAIL, useAuth } from '../../hooks/useAuth';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
+import { toLocalDigits } from '../../lib/calendar';
+import { APP_VERSION } from '../../lib/changelog';
+import { db } from '../../lib/firebase';
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_ICON_OPTIONS, getCategoryLabel } from '../../lib/i18n';
 import { PWAInstallButton } from '../pwa/PWAControls';
 import { CategoryIcon } from '../ui/Primitives';
 
+interface AllowlistRow {
+  email: string;
+  label: string;
+}
+
+const EMAIL_RE = /^[^/\s]+@[^/\s]+\.[^/\s]+$/;
+
 interface SettingsViewProps {
   onToggleTheme: () => void;
   onSelectLang: (lang: 'fa' | 'en') => void;
+  onOpenChangelog: () => void;
 }
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSelectLang }) => {
-  const { user, signOut } = useAuth();
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  onToggleTheme,
+  onSelectLang,
+  onOpenChangelog,
+}) => {
+  const { user, isAdmin, signOut } = useAuth();
   const { t, lang, theme, defaultCurrency, setDefaultCurrency } = usePreferences();
   const {
     categories,
@@ -24,6 +49,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
     deleteCategory,
     loadSampleData,
     clearSampleData,
+    pushToast,
   } = useWorkspace();
 
   const [currInput, setCurrInput] = useState(defaultCurrency);
@@ -33,6 +59,76 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
   const [color, setColor] = useState(CATEGORY_COLOR_SWATCHES[0]);
   const [icon, setIcon] = useState(CATEGORY_ICON_OPTIONS[0]);
   const [busySample, setBusySample] = useState(false);
+
+  // Admin Whitelist Allowlist state
+  const [allowlist, setAllowlist] = useState<AllowlistRow[]>([]);
+  const [wlEmail, setWlEmail] = useState('');
+  const [wlLabel, setWlLabel] = useState('');
+  const [wlBusy, setWlBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setAllowlist([]);
+      return;
+    }
+    const q = query(collection(db, 'allowlist'), limit(100));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const rows: AllowlistRow[] = snap.docs.map((d) => {
+          const data = d.data() as { email?: string; label?: string };
+          return {
+            email: data.email || d.id,
+            label: typeof data.label === 'string' ? data.label : '',
+          };
+        });
+        rows.sort((a, b) => a.email.localeCompare(b.email));
+        setAllowlist(rows);
+      },
+      (err) => {
+        console.error('Allowlist listener error:', err);
+      }
+    );
+    return unsub;
+  }, [isAdmin]);
+
+  const handleAddAllowlist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !isAdmin) return;
+    const emailKey = wlEmail.trim().toLowerCase();
+    if (!EMAIL_RE.test(emailKey) || emailKey.length < 5 || emailKey.length > 160) {
+      pushToast(t.invalidEmailError, 'error');
+      return;
+    }
+    setWlBusy(true);
+    try {
+      await setDoc(doc(db, 'allowlist', emailKey), {
+        email: emailKey,
+        label: wlLabel.trim().slice(0, 80),
+        addedBy: user.uid,
+        createdAt: serverTimestamp(),
+      });
+      setWlEmail('');
+      setWlLabel('');
+      pushToast(t.whitelistAddedToast, 'success');
+    } catch (err) {
+      console.error('Add allowlist failed:', err);
+      pushToast(t.errorToast, 'error');
+    } finally {
+      setWlBusy(false);
+    }
+  };
+
+  const handleRemoveAllowlist = async (emailKey: string) => {
+    if (!isAdmin || emailKey === BOOTSTRAP_ADMIN_EMAIL) return;
+    try {
+      await deleteDoc(doc(db, 'allowlist', emailKey));
+      pushToast(t.whitelistRemovedToast, 'info');
+    } catch (err) {
+      console.error('Remove allowlist failed:', err);
+      pushToast(t.errorToast, 'error');
+    }
+  };
 
   const handleCurrencySave = () => {
     const clean = currInput.trim() || 'USD';
@@ -64,7 +160,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
       <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">{t.navSettings}</h1>
 
       {/* Appearance & Language */}
-      <section className="rounded-3xl surface-card p-5 sm:p-6 space-y-5">
+      <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-5">
         <h2 className="text-base font-semibold text-ink">{t.appearance}</h2>
 
         <div className="flex items-center justify-between gap-4">
@@ -72,12 +168,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
             {theme === 'dark' ? <Moon className="h-4 w-4 text-accent" /> : <Sun className="h-4 w-4 text-accent" />}
             <span className="text-sm font-medium text-ink">{t.themeLabel}</span>
           </div>
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-elevated">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated/80 border border-line">
             <button
               type="button"
               onClick={() => { if (theme !== 'light') onToggleTheme(); }}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors ${
-                theme === 'light' ? 'bg-surface text-ink shadow-xs' : 'text-ink-secondary'
+              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all ${
+                theme === 'light' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {t.light}
@@ -85,8 +181,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
             <button
               type="button"
               onClick={() => { if (theme !== 'dark') onToggleTheme(); }}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors ${
-                theme === 'dark' ? 'bg-surface text-ink shadow-xs' : 'text-ink-secondary'
+              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all ${
+                theme === 'dark' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {t.dark}
@@ -99,12 +195,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
             <Globe className="h-4 w-4 text-accent" />
             <span className="text-sm font-medium text-ink">{t.languageLabel}</span>
           </div>
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-elevated">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated/80 border border-line">
             <button
               type="button"
               onClick={() => onSelectLang('fa')}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                lang === 'fa' ? 'bg-surface text-ink shadow-xs' : 'text-ink-secondary'
+              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                lang === 'fa' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {t.persianOption}
@@ -112,8 +208,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
             <button
               type="button"
               onClick={() => onSelectLang('en')}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                lang === 'en' ? 'bg-surface text-ink shadow-xs' : 'text-ink-secondary'
+              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                lang === 'en' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {t.englishOption}
@@ -132,12 +228,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
               maxLength={16}
               value={currInput}
               onChange={(e) => setCurrInput(e.target.value)}
-              className="w-32 min-h-[40px] rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-32 min-h-[40px] rounded-full border border-line bg-surface/80 px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
             />
             <button
               type="button"
               onClick={handleCurrencySave}
-              className="min-h-[40px] px-4 rounded-xl bg-accent-soft text-accent text-xs font-semibold hover:opacity-90"
+              className="min-h-[40px] px-5 rounded-full bg-accent-soft text-accent text-xs font-semibold hover:opacity-90"
             >
               {t.save}
             </button>
@@ -146,13 +242,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
       </section>
 
       {/* Categories CRUD */}
-      <section className="rounded-3xl surface-card p-5 sm:p-6 space-y-4">
+      <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-ink">{t.manageCategories}</h2>
           <button
             type="button"
             onClick={() => setShowAddCat((p) => !p)}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl bg-accent-soft text-accent text-xs font-semibold"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 rounded-full bg-accent-soft text-accent text-xs font-semibold"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t.addCategory}</span>
@@ -262,16 +358,108 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
         </div>
       </section>
 
+      {/* Admin-only Whitelist Allowlist */}
+      {isAdmin && (
+        <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-ink inline-flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-accent" />
+                <span>{t.whitelistTitle}</span>
+              </h2>
+              <p className="mt-1 text-xs text-ink-secondary">{t.whitelistDesc}</p>
+            </div>
+          </div>
+
+          <form onSubmit={(e) => void handleAddAllowlist(e)} className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="email"
+              required
+              dir="ltr"
+              value={wlEmail}
+              onChange={(e) => setWlEmail(e.target.value)}
+              placeholder={t.emailPlaceholder}
+              className="flex-1 min-h-[42px] rounded-full border border-line bg-surface/80 px-4 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent"
+            />
+            <input
+              type="text"
+              maxLength={80}
+              value={wlLabel}
+              onChange={(e) => setWlLabel(e.target.value)}
+              placeholder={t.labelPlaceholder}
+              className="sm:w-44 min-h-[42px] rounded-full border border-line bg-surface/80 px-4 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent"
+            />
+            <button
+              type="submit"
+              disabled={wlBusy}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-5 rounded-full bg-accent text-on-accent text-xs font-semibold hover:bg-accent-hover disabled:opacity-60 whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t.addEmail}</span>
+            </button>
+          </form>
+
+          <div className="space-y-2">
+            {/* Pinned bootstrap admin */}
+            <div className="flex items-center justify-between gap-3 rounded-full border border-accent/25 bg-accent-soft/45 px-4 py-2.5">
+              <span className="text-xs font-semibold text-ink truncate" dir="ltr">
+                {BOOTSTRAP_ADMIN_EMAIL}
+              </span>
+              <span className="text-[11px] font-semibold px-3 py-0.5 rounded-full bg-accent text-on-accent shrink-0">
+                {t.ownerBadge}
+              </span>
+            </div>
+
+            {allowlist
+              .filter((row) => row.email !== BOOTSTRAP_ADMIN_EMAIL)
+              .map((row) => (
+                <div
+                  key={row.email}
+                  className="flex items-center justify-between gap-3 rounded-full border border-line bg-surface/55 px-4 py-2"
+                >
+                  <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
+                    <span className="text-xs font-medium text-ink truncate" dir="ltr">
+                      {row.email}
+                    </span>
+                    {row.label && (
+                      <span className="text-[11px] text-ink-muted truncate">· {row.label}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRemoveAllowlist(row.email)}
+                    className="min-h-[32px] min-w-[32px] rounded-full inline-flex items-center justify-center text-ink-muted hover:text-rose-600 hover:bg-rose-500/10 shrink-0"
+                    aria-label={t.delete}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
       {/* PWA & Data */}
-      <section className="rounded-3xl surface-card p-5 sm:p-6 space-y-4">
+      <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-4">
         <h2 className="text-base font-semibold text-ink">{t.appSection}</h2>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <PWAInstallButton variant="card" />
+          <button
+            type="button"
+            onClick={onOpenChangelog}
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full border border-line bg-surface/75 text-sm font-medium text-ink hover:bg-elevated transition-colors"
+          >
+            <Sparkles className="h-4 w-4 text-accent" />
+            <span>{t.whatsNew}</span>
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent-soft text-accent tabular-nums">
+              v{toLocalDigits(APP_VERSION, lang)}
+            </span>
+          </button>
           <button
             type="button"
             disabled={busySample}
             onClick={() => void handleSampleToggle()}
-            className="min-h-[44px] inline-flex items-center gap-2 px-4 rounded-xl border border-line bg-surface text-sm font-medium text-ink hover:bg-elevated disabled:opacity-60 transition-colors"
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full border border-line bg-surface/75 text-sm font-medium text-ink hover:bg-elevated disabled:opacity-60 transition-colors"
           >
             <Database className="h-4 w-4 text-ink-secondary" />
             <span>{hasSampleData ? t.clearSampleData : t.loadSample}</span>
@@ -280,7 +468,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
       </section>
 
       {/* Account */}
-      <section className="rounded-3xl surface-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-3xl glass-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="text-xs text-ink-muted">{t.accountLabel}</div>
           <div className="mt-0.5 text-sm font-semibold text-ink truncate">
@@ -291,7 +479,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onToggleTheme, onSel
         <button
           type="button"
           onClick={() => void signOut()}
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 text-sm font-medium hover:bg-rose-500/10 transition-colors whitespace-nowrap shrink-0"
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 rounded-full border border-rose-500/30 text-rose-600 dark:text-rose-400 text-sm font-medium hover:bg-rose-500/10 transition-colors whitespace-nowrap shrink-0"
         >
           <LogOut className="h-4 w-4" />
           <span>{t.signOut}</span>

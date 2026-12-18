@@ -64,7 +64,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`relative w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`relative w-full min-h-[44px] flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
                   active
                     ? 'text-accent'
                     : 'text-ink-secondary hover:text-ink hover:bg-elevated/70'
@@ -73,7 +73,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {active && (
                   <motion.span
                     layoutId="sidebarActivePill"
-                    className="absolute inset-0 rounded-xl bg-accent-soft"
+                    className="absolute inset-0 rounded-full bg-accent-soft border border-accent/20"
                     transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                   />
                 )}
@@ -88,7 +88,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={onQuickAdd}
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover transition-colors whitespace-nowrap"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover shadow-sm transition-colors whitespace-nowrap"
           >
             <Plus className="h-4 w-4 shrink-0" />
             <span>{t.quickAdd}</span>
@@ -97,7 +97,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onToggleLang}
-              className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-line text-xs font-medium text-ink-secondary hover:bg-elevated transition-colors whitespace-nowrap"
+              className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full border border-line bg-surface/60 text-xs font-medium text-ink-secondary hover:bg-elevated transition-colors whitespace-nowrap"
               aria-label={t.languageLabel}
             >
               <Globe className="h-3.5 w-3.5 shrink-0" />
@@ -106,7 +106,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-line text-ink-secondary hover:bg-elevated transition-colors"
+              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full border border-line bg-surface/60 text-ink-secondary hover:bg-elevated transition-colors"
               aria-label={t.themeLabel}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -133,7 +133,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onToggleLang}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl text-xs font-semibold text-ink-secondary hover:bg-elevated transition-colors"
+              className="min-h-[36px] min-w-[36px] px-2.5 inline-flex items-center justify-center rounded-full border border-line bg-surface/50 text-xs font-semibold text-ink-secondary hover:bg-elevated transition-colors"
               aria-label={t.languageLabel}
             >
               {lang === 'fa' ? 'EN' : 'فا'}
@@ -141,7 +141,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl text-ink-secondary hover:bg-elevated transition-colors"
+              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full border border-line bg-surface/50 text-ink-secondary hover:bg-elevated transition-colors"
               aria-label={t.themeLabel}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -155,60 +155,78 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Fixed Mobile Bottom Thumb-Zone Tab Bar (64px + safe area) */}
-      <nav
-        aria-label="Primary"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 glass-chrome border-t border-line pb-safe"
+      {/* Floating Frosted Glass Pill Mobile Bottom Dock */}
+      <div
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom,0px),12px)] pointer-events-none"
       >
-        <div className="grid grid-cols-5 items-center h-[60px] px-1">
-          {mobileLeft.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                  active ? 'text-accent' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="text-[11px] font-medium whitespace-nowrap">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav
+          aria-label="Primary"
+          className="pointer-events-auto mx-auto max-w-md rounded-full glass-pill px-2 py-1.5"
+        >
+          <div className="grid grid-cols-5 items-center h-[52px]">
+            {mobileLeft.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-full transition-colors ${
+                    active ? 'text-accent' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="mobileActivePill"
+                      className="absolute inset-x-1 inset-y-0.5 rounded-full bg-accent-soft border border-accent/20"
+                      transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                    />
+                  )}
+                  <Icon className="relative z-10 h-4 w-4" />
+                  <span className="relative z-10 text-[10px] font-semibold whitespace-nowrap">{item.label}</span>
+                </button>
+              );
+            })}
 
-          <div className="flex items-center justify-center">
-            <button
-              type="button"
-              onClick={onQuickAdd}
-              aria-label={t.quickAdd}
-              className="h-12 w-12 rounded-2xl bg-accent text-on-accent flex items-center justify-center shadow-lg active:scale-95 transition-transform"
-            >
-              <Plus className="h-6 w-6" />
-            </button>
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                onClick={onQuickAdd}
+                aria-label={t.quickAdd}
+                className="h-12 w-12 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+              >
+                <Plus className="h-6 w-6" />
+              </button>
+            </div>
+
+            {mobileRight.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-full transition-colors ${
+                    active ? 'text-accent' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="mobileActivePill"
+                      className="absolute inset-x-1 inset-y-0.5 rounded-full bg-accent-soft border border-accent/20"
+                      transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                    />
+                  )}
+                  <Icon className="relative z-10 h-4 w-4" />
+                  <span className="relative z-10 text-[10px] font-semibold whitespace-nowrap">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
-
-          {mobileRight.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                  active ? 'text-accent' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="text-[11px] font-medium whitespace-nowrap">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       <OfflineIndicator />
     </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, Flag, Pencil, Plus, Zap } from 'lucide-react';
+import { ChevronDown, Copy, Flag, Pencil, Plus, Zap } from 'lucide-react';
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
@@ -32,7 +32,7 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
 }) => {
   const { t, lang } = usePreferences();
   const { categories, goals } = useWorkspace();
-  const { sprints, tasks, saveTask, loadSampleGoalTree } = useGoalTree();
+  const { sprints, tasks, saveTask, loadSampleGoalTree, duplicateGoal, duplicateSprint } = useGoalTree();
 
   const [catFilter, setCatFilter] = useState<string>('all');
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(focusGoalId || null);
@@ -193,8 +193,18 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
+                      onClick={() => void duplicateGoal(goal)}
+                      aria-label={t.duplicate}
+                      title={t.duplicate}
+                      className="h-9 w-9 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-accent-soft transition-colors"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onEditGoal(goal)}
                       aria-label={t.edit}
+                      title={t.edit}
                       className="h-9 w-9 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated"
                     >
                       <Pencil className="h-4 w-4" />
@@ -274,8 +284,18 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
+                                      onClick={() => void duplicateSprint(sprint)}
+                                      aria-label={t.duplicate}
+                                      title={t.duplicate}
+                                      className="h-8 w-8 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-accent-soft transition-colors"
+                                    >
+                                      <Copy className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
                                       onClick={() => onEditSprint(sprint)}
                                       aria-label={t.edit}
+                                      title={t.edit}
                                       className="h-8 w-8 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated"
                                     >
                                       <Pencil className="h-3.5 w-3.5" />

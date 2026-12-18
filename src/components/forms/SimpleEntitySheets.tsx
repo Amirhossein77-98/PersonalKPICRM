@@ -1,14 +1,70 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Sparkles, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Repeat, Sparkles, Trash2 } from 'lucide-react';
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
-import { addDays, formatNumberLocale, todayDateKey } from '../../lib/calendar';
+import { addDays, formatNumberLocale, parseDateKey, todayDateKey } from '../../lib/calendar';
 import { DIFFICULTY_XP, GOAL_TEMPLATES } from '../../lib/gamification';
 import { getCategoryLabel } from '../../lib/i18n';
 import type { Goal, Sprint, TaskDifficulty, TaskItem, TaskKind } from '../../lib/types';
 import { BilingualDatePicker } from '../ui/BilingualDatePicker';
 import { CategoryIcon, ConfirmDialog, SheetModal } from '../ui/Primitives';
+
+type RepeatPattern = 'daily' | 'every_n' | 'weekdays' | 'weekly';
+
+const WEEKDAY_OPTIONS_FA = [
+  { day: 6, label: 'ش' },
+  { day: 0, label: 'ی' },
+  { day: 1, label: 'د' },
+  { day: 2, label: 'س' },
+  { day: 3, label: 'چ' },
+  { day: 4, label: 'پ' },
+  { day: 5, label: 'ج' },
+];
+
+const WEEKDAY_OPTIONS_EN = [
+  { day: 0, label: 'Su' },
+  { day: 1, label: 'Mo' },
+  { day: 2, label: 'Tu' },
+  { day: 3, label: 'We' },
+  { day: 4, label: 'Th' },
+  { day: 5, label: 'Fr' },
+  { day: 6, label: 'Sa' },
+];
+
+function computeRecurringDates(
+  startKey: string,
+  endKey: string,
+  pattern: RepeatPattern,
+  everyN: number,
+  weekdays: number[]
+): string[] {
+  if (!startKey || !endKey || endKey < startKey) return [];
+  const results: string[] = [];
+  const step = Math.max(1, Math.min(30, Math.round(everyN) || 1));
+  const allowed = new Set(weekdays);
+  let cursor = startKey;
+  let guard = 0;
+
+  while (cursor <= endKey && results.length < 60 && guard < 400) {
+    if (pattern === 'daily') {
+      results.push(cursor);
+      cursor = addDays(cursor, 1);
+    } else if (pattern === 'every_n') {
+      results.push(cursor);
+      cursor = addDays(cursor, step);
+    } else if (pattern === 'weekly') {
+      results.push(cursor);
+      cursor = addDays(cursor, 7);
+    } else {
+      const dow = parseDateKey(cursor).getDay();
+      if (allowed.has(dow)) results.push(cursor);
+      cursor = addDays(cursor, 1);
+    }
+    guard += 1;
+  }
+  return results;
+}
 
 export type SimpleSheetMode =
   | { kind: 'goal'; item?: Goal }
@@ -30,6 +86,10 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
     saveSprint,
     deleteSprint,
     saveTask,
+    createRecurringTasks,
+    duplicateGoal,
+    duplicateSprint,
+    duplicateTask,
     deleteTask,
   } = useGoalTree();
 
@@ -61,6 +121,22 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
   const [tUnit, setTUnit] = useState('');
   const [tDiff, setTDiff] = useState<TaskDifficulty>('medium');
   const [tDue, setTDue] = useState(todayDateKey());
+
+  // Recurring task series state (new tasks only)
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [rPattern, setRPattern] = useState<RepeatPattern>('daily');
+  const [rEveryN, setREveryN] = useState(2);
+  const [rStart, setRStart] = useState(todayDateKey());
+  const [rEnd, setREnd] = useState(addDays(todayDateKey(), 13));
+  const [rWeekdays, setRWeekdays] = useState<number[]>([6, 0, 1, 2, 3]);
+
+  const recurringPreviewDates = useMemo(
+    () =>
+      isRecurring
+        ? computeRecurringDates(rStart, rEnd, rPattern, rEveryN, rWeekdays)
+        : [],
+    [isRecurring, rStart, rEnd, rPattern, rEveryN, rWeekdays]
+  );
 
   useEffect(() => {
     setFormErr('');
@@ -121,9 +197,16 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
         setTUnit('');
         setTDiff('medium');
         setTDue(today);
+        setIsRecurring(false);
+        setRPattern('daily');
+        setREveryN(2);
+        setRStart(today);
+        const spr = sprints.find((s) => s.id === defSprint);
+        setREnd(spr && spr.endDate >= today ? spr.endDate : addDays(today, 13));
+        setRWeekdays(lang === 'fa' ? [6, 0, 1, 2, 3] : [1, 2, 3, 4, 5]);
       }
     }
-  }, [mode, goals, sprints]);
+  }, [mode, goals, sprints, lang]);
 
   if (!mode) return null;
 
@@ -199,6 +282,37 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
         }
         const targetNum = tKind === 'check' ? 1 : Math.max(1, Number(tTarget) || 1);
         const curNum = Math.max(0, Math.min(targetNum, Number(tCurrent) || 0));
+
+        if (!mode.item && isRecurring) {
+          if (rEnd < rStart) {
+            setFormErr(t.validationDates);
+            return;
+          }
+          if (rPattern === 'weekdays' && rWeekdays.length === 0) {
+            setFormErr(t.selectOneWeekday);
+            return;
+          }
+          if (recurringPreviewDates.length === 0) {
+            setFormErr(t.selectOneWeekday);
+            return;
+          }
+          await createRecurringTasks(
+            {
+              goalId: tGoalId,
+              sprintId: tSprintId,
+              title: tTitle,
+              kind: tKind,
+              targetValue: targetNum,
+              currentValue: 0,
+              unitLabel: tUnit,
+              difficulty: tDiff,
+            },
+            recurringPreviewDates
+          );
+          onClose();
+          return;
+        }
+
         await saveTask({
           id: mode.item?.id,
           goalId: tGoalId,
@@ -213,6 +327,18 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
         });
         onClose();
       }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDuplicate = async () => {
+    setSaving(true);
+    try {
+      if (mode.kind === 'goal' && mode.item) await duplicateGoal(mode.item);
+      if (mode.kind === 'sprint' && mode.item) await duplicateSprint(mode.item);
+      if (mode.kind === 'task' && mode.item) await duplicateTask(mode.item);
+      onClose();
     } finally {
       setSaving(false);
     }
@@ -243,14 +369,25 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
         footer={
           <div className="flex items-center justify-between gap-2">
             {isEdit ? (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="min-h-[44px] px-4 rounded-full text-rose-600 dark:text-rose-400 text-sm font-medium hover:bg-rose-500/10 inline-flex items-center gap-1.5"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span>{t.delete}</span>
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="min-h-[42px] px-3.5 rounded-full text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/10 inline-flex items-center gap-1.5"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>{t.delete}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleDuplicate()}
+                  className="min-h-[42px] px-3.5 rounded-full bg-elevated text-ink text-xs font-semibold hover:bg-accent-soft hover:text-accent inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{t.duplicate}</span>
+                </button>
+              </div>
             ) : (
               <span />
             )}
@@ -574,7 +711,125 @@ export const SimpleEntitySheets: React.FC<SimpleEntitySheetsProps> = ({ mode, on
                 </div>
               </div>
 
-              <BilingualDatePicker label={t.dueDateLabel} value={tDue} onChange={setTDue} />
+              {/* One-Time vs Recurring Series (New Task Only) */}
+              {!isEdit ? (
+                <div className="space-y-3 rounded-3xl border border-line bg-elevated/35 p-4">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-surface/80 border border-line">
+                    <button
+                      type="button"
+                      onClick={() => setIsRecurring(false)}
+                      className={`min-h-[36px] rounded-full text-xs font-semibold transition-all ${
+                        !isRecurring ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary'
+                      }`}
+                    >
+                      {t.repeatOnce}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsRecurring(true)}
+                      className={`min-h-[36px] rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                        isRecurring ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary'
+                      }`}
+                    >
+                      <Repeat className="h-3.5 w-3.5" />
+                      <span>{t.repeatSeries}</span>
+                    </button>
+                  </div>
+
+                  {!isRecurring ? (
+                    <BilingualDatePicker label={t.dueDateLabel} value={tDue} onChange={setTDue} />
+                  ) : (
+                    <div className="space-y-3">
+                      {/* Pattern Selector Pills */}
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-semibold text-ink-secondary">
+                          {t.repeatPatternLabel}
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {(
+                            [
+                              { id: 'daily' as const, label: t.patternDaily },
+                              { id: 'every_n' as const, label: t.patternEveryN },
+                              { id: 'weekdays' as const, label: t.patternWeekdays },
+                              { id: 'weekly' as const, label: t.patternWeekly },
+                            ] as const
+                          ).map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setRPattern(p.id)}
+                              className={`min-h-[34px] px-2.5 rounded-full text-[11px] font-semibold border transition-all whitespace-nowrap ${
+                                rPattern === p.id
+                                  ? 'bg-accent-soft border-accent text-accent'
+                                  : 'bg-surface border-line text-ink-secondary'
+                              }`}
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {rPattern === 'every_n' && (
+                        <div className="flex items-center gap-2 text-xs font-medium text-ink">
+                          <span>{t.everyNDaysPrefix}</span>
+                          <input
+                            type="number"
+                            min={2}
+                            max={30}
+                            value={rEveryN}
+                            onChange={(e) => setREveryN(Math.max(2, Math.min(30, Number(e.target.value) || 2)))}
+                            className="w-16 min-h-[36px] rounded-full border border-line bg-surface px-3 text-center tabular-nums"
+                          />
+                          <span>{t.everyNDaysSuffix}</span>
+                        </div>
+                      )}
+
+                      {rPattern === 'weekdays' && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(lang === 'fa' ? WEEKDAY_OPTIONS_FA : WEEKDAY_OPTIONS_EN).map((wd) => {
+                            const selected = rWeekdays.includes(wd.day);
+                            return (
+                              <button
+                                key={wd.day}
+                                type="button"
+                                onClick={() =>
+                                  setRWeekdays((prev) =>
+                                    prev.includes(wd.day)
+                                      ? prev.filter((x) => x !== wd.day)
+                                      : [...prev, wd.day]
+                                  )
+                                }
+                                className={`h-9 min-w-[38px] px-2.5 rounded-full text-xs font-bold border transition-all ${
+                                  selected
+                                    ? 'bg-accent text-on-accent border-accent shadow-xs'
+                                    : 'bg-surface text-ink-secondary border-line hover:border-accent/40'
+                                }`}
+                              >
+                                {wd.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <BilingualDatePicker label={t.startDateLabel} value={rStart} onChange={setRStart} />
+                        <BilingualDatePicker label={t.endDateLabel} value={rEnd} onChange={setREnd} />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 rounded-full bg-accent-soft/60 border border-accent/25 px-3.5 py-2 text-[11px] font-semibold text-accent">
+                        <span className="tabular-nums">
+                          {t.previewTasksCountPrefix} {formatNumberLocale(recurringPreviewDates.length, lang, 0)}
+                        </span>
+                        <span className="text-[10px] opacity-80">{t.previewMaxCapHint}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <BilingualDatePicker label={t.dueDateLabel} value={tDue} onChange={setTDue} />
+              )}
             </>
           )}
         </form>

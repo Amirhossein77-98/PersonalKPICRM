@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Check, Minus, Pencil, Plus, Sparkles } from 'lucide-react';
+import { Check, Copy, Minus, Pencil, Plus, Sparkles } from 'lucide-react';
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { formatDateDisplay, formatNumberLocale } from '../../lib/calendar';
@@ -22,8 +22,8 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   onEdit,
   showDueDate = false,
 }) => {
-  const { lang } = usePreferences();
-  const { toggleTask, bumpTask } = useGoalTree();
+  const { lang, t } = usePreferences();
+  const { toggleTask, bumpTask, duplicateTask } = useGoalTree();
 
   const pct = getTaskProgressPct(task);
   const done = task.completed;
@@ -91,11 +91,21 @@ export const TaskRow: React.FC<TaskRowProps> = ({
                 <Sparkles className="h-2.5 w-2.5" />
                 +{formatNumberLocale(task.xp, lang, 0)} XP
               </span>
+              <button
+                type="button"
+                onClick={() => void duplicateTask(task)}
+                aria-label={t.duplicate}
+                title={t.duplicate}
+                className="h-7 w-7 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-accent-soft transition-colors"
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </button>
               {onEdit && (
                 <button
                   type="button"
                   onClick={() => onEdit(task)}
-                  aria-label="Edit"
+                  aria-label={t.edit}
+                  title={t.edit}
                   className="h-7 w-7 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated transition-colors"
                 >
                   <Pencil className="h-3.5 w-3.5" />

@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.0';
 export const SEEN_VERSION_KEY = 'madar_seen_version';
 
 export interface ChangelogEntry {
@@ -12,6 +12,21 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.1.0',
+    dateFa: '۲۷ آذر ۱۴۰۵',
+    dateEn: 'Dec 18, 2026',
+    titleFa: 'کپی سریع و تسک‌های تکراری در بازه مشخص',
+    titleEn: 'Quick Duplicate & Recurring Task Series',
+    itemsFa: [
+      'افزودن دکمه کپی یک‌کلیکی برای تسک‌ها، اسپرینت‌ها (همراه با تسک‌ها) و هدف‌ها (همراه با اسپرینت‌ها و تسک‌ها).',
+      'امکان ساخت تسک تکراری هنگام ثبت در یک بازه زمانی مشخص با الگوی روزانه، هر چند روز یک‌بار، روزهای خاص هفته یا هفتگی.',
+    ],
+    itemsEn: [
+      'One-tap copy for Tasks, Sprints (including tasks), and Goals (including sprints & tasks).',
+      'Create recurring task series inside any date range: daily, every N days, selected weekdays, or weekly.',
+    ],
+  },
   {
     version: '2.0.0',
     dateFa: '۲۷ آذر ۱۴۰۵',

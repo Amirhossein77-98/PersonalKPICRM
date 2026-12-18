@@ -93,6 +93,10 @@ interface GoalTreeContextValue {
   saveSprint: (input: SprintInput) => Promise<string | null>;
   deleteSprint: (sprintId: string) => Promise<void>;
   saveTask: (input: TaskInput) => Promise<string | null>;
+  createRecurringTasks: (input: Omit<TaskInput, 'id' | 'dueDate'>, dueDates: string[]) => Promise<number>;
+  duplicateTask: (task: TaskItem) => Promise<string | null>;
+  duplicateSprint: (sprint: Sprint) => Promise<string | null>;
+  duplicateGoal: (goal: Goal) => Promise<string | null>;
   deleteTask: (taskId: string) => Promise<void>;
   toggleTask: (task: TaskItem) => Promise<void>;
   bumpTask: (task: TaskItem, delta: number) => Promise<void>;
@@ -407,6 +411,227 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     },
     [uid, tasks, pushToast, t]
+  );
+
+  const createRecurringTasks = useCallback(
+    async (input: Omit<TaskInput, 'id' | 'dueDate'>, dueDates: string[]): Promise<number> => {
+      if (!uid) return 0;
+      const title = clampStr(input.title, 160);
+      if (!title || !input.goalId || !input.sprintId || dueDates.length === 0) return 0;
+      const safeDates = dueDates.filter((d) => isValidDateKey(d)).slice(0, 60);
+      if (safeDates.length === 0) return 0;
+
+      const targetValue =
+        input.kind === 'check'
+          ? 1
+          : Math.max(1, Math.min(1_000_000_000, Number(input.targetValue) || 1));
+      const xp = DIFFICULTY_XP[input.difficulty] || 20;
+
+      try {
+        const batch = writeBatch(db);
+        safeDates.forEach((dk) => {
+          batch.set(doc(db, 'users', uid, 'tasks', generateDocId('tsk')), {
+            ownerId: uid,
+            goalId: input.goalId,
+            sprintId: input.sprintId,
+            title,
+            note: clampStr(input.note || '', VALIDATION.maxDesc),
+            kind: input.kind,
+            targetValue,
+            currentValue: 0,
+            unitLabel: clampStr(input.unitLabel || '', VALIDATION.maxUnitLabel),
+            difficulty: input.difficulty,
+            xp,
+            dueDate: dk,
+            completed: false,
+            completedDate: '',
+            status: 'active',
+            isSample: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+        pushToast(`${t.recurringCreatedToast} (${safeDates.length})`);
+        return safeDates.length;
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/tasks`);
+      }
+    },
+    [uid, pushToast, t]
+  );
+
+  const duplicateTask = useCallback(
+    async (task: TaskItem): Promise<string | null> => {
+      if (!uid) return null;
+      const newId = generateDocId('tsk');
+      const copyTitle = clampStr(`${task.title} ${t.copySuffix}`, 160);
+      try {
+        await setDoc(doc(db, 'users', uid, 'tasks', newId), {
+          ownerId: uid,
+          goalId: task.goalId,
+          sprintId: task.sprintId,
+          title: copyTitle,
+          note: clampStr(task.note || '', VALIDATION.maxDesc),
+          kind: task.kind,
+          targetValue: Math.max(1, task.targetValue || 1),
+          currentValue: 0,
+          unitLabel: clampStr(task.unitLabel || '', VALIDATION.maxUnitLabel),
+          difficulty: task.difficulty,
+          xp: task.xp || DIFFICULTY_XP[task.difficulty] || 20,
+          dueDate: isValidDateKey(task.dueDate) ? task.dueDate : todayDateKey(),
+          completed: false,
+          completedDate: '',
+          status: 'active',
+          isSample: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        pushToast(t.copiedToast);
+        return newId;
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.CREATE, `users/${uid}/tasks/${newId}`);
+      }
+    },
+    [uid, pushToast, t]
+  );
+
+  const duplicateSprint = useCallback(
+    async (sprint: Sprint): Promise<string | null> => {
+      if (!uid) return null;
+      const newSprintId = generateDocId('spr');
+      const copyTitle = clampStr(`${sprint.title} ${t.copySuffix}`, VALIDATION.maxTitle);
+      const siblingCount = sprints.filter((s) => s.goalId === sprint.goalId).length;
+      const sprintTasks = tasks.filter((tk) => tk.sprintId === sprint.id && tk.status !== 'archived');
+
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'users', uid, 'sprints', newSprintId), {
+          ownerId: uid,
+          goalId: sprint.goalId,
+          title: copyTitle,
+          description: clampStr(sprint.description || '', VALIDATION.maxDesc),
+          startDate: isValidDateKey(sprint.startDate) ? sprint.startDate : todayDateKey(),
+          endDate: isValidDateKey(sprint.endDate) ? sprint.endDate : addDays(todayDateKey(), 14),
+          order: siblingCount + 1,
+          status: 'active',
+          isSample: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        sprintTasks.forEach((tk) => {
+          batch.set(doc(db, 'users', uid, 'tasks', generateDocId('tsk')), {
+            ownerId: uid,
+            goalId: sprint.goalId,
+            sprintId: newSprintId,
+            title: clampStr(tk.title, 160),
+            note: clampStr(tk.note || '', VALIDATION.maxDesc),
+            kind: tk.kind,
+            targetValue: Math.max(1, tk.targetValue || 1),
+            currentValue: 0,
+            unitLabel: clampStr(tk.unitLabel || '', VALIDATION.maxUnitLabel),
+            difficulty: tk.difficulty,
+            xp: tk.xp || DIFFICULTY_XP[tk.difficulty] || 20,
+            dueDate: isValidDateKey(tk.dueDate) ? tk.dueDate : todayDateKey(),
+            completed: false,
+            completedDate: '',
+            status: 'active',
+            isSample: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        await batch.commit();
+        pushToast(t.copiedToast);
+        return newSprintId;
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/sprints/${newSprintId}`);
+      }
+    },
+    [uid, sprints, tasks, pushToast, t]
+  );
+
+  const duplicateGoal = useCallback(
+    async (goal: Goal): Promise<string | null> => {
+      if (!uid) return null;
+      const newGoalId = generateDocId('goal');
+      const copyTitle = clampStr(`${goal.title} ${t.copySuffix}`, VALIDATION.maxTitle);
+      const goalSprints = sprints.filter((s) => s.goalId === goal.id && s.status !== 'archived');
+
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'users', uid, 'goals', newGoalId), {
+          ownerId: uid,
+          title: copyTitle,
+          description: clampStr(goal.description || '', VALIDATION.maxGoalDesc),
+          horizon: goal.horizon,
+          startDate: isValidDateKey(goal.startDate) ? goal.startDate : todayDateKey(),
+          endDate: isValidDateKey(goal.endDate) ? goal.endDate : addDays(todayDateKey(), 30),
+          categoryIds: goal.categoryIds.length ? goal.categoryIds.slice(0, 10) : ['personal'],
+          manualProgress: 0,
+          progressMode: 'auto',
+          status: 'active',
+          isSample: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        goalSprints.forEach((sp, idx) => {
+          const newSprintId = generateDocId('spr');
+          batch.set(doc(db, 'users', uid, 'sprints', newSprintId), {
+            ownerId: uid,
+            goalId: newGoalId,
+            title: clampStr(sp.title, VALIDATION.maxTitle),
+            description: clampStr(sp.description || '', VALIDATION.maxDesc),
+            startDate: isValidDateKey(sp.startDate) ? sp.startDate : todayDateKey(),
+            endDate: isValidDateKey(sp.endDate) ? sp.endDate : addDays(todayDateKey(), 14),
+            order: idx + 1,
+            status: 'active',
+            isSample: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+
+          tasks
+            .filter((tk) => tk.sprintId === sp.id && tk.status !== 'archived')
+            .forEach((tk) => {
+              batch.set(doc(db, 'users', uid, 'tasks', generateDocId('tsk')), {
+                ownerId: uid,
+                goalId: newGoalId,
+                sprintId: newSprintId,
+                title: clampStr(tk.title, 160),
+                note: clampStr(tk.note || '', VALIDATION.maxDesc),
+                kind: tk.kind,
+                targetValue: Math.max(1, tk.targetValue || 1),
+                currentValue: 0,
+                unitLabel: clampStr(tk.unitLabel || '', VALIDATION.maxUnitLabel),
+                difficulty: tk.difficulty,
+                xp: tk.xp || DIFFICULTY_XP[tk.difficulty] || 20,
+                dueDate: isValidDateKey(tk.dueDate) ? tk.dueDate : todayDateKey(),
+                completed: false,
+                completedDate: '',
+                status: 'active',
+                isSample: false,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+            });
+        });
+
+        await batch.commit();
+        pushToast(t.copiedToast);
+        return newGoalId;
+      } catch (err) {
+        pushToast(t.errorToast, 'error');
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/goals/${newGoalId}`);
+      }
+    },
+    [uid, sprints, tasks, pushToast, t]
   );
 
   const deleteTask = useCallback(
@@ -754,6 +979,10 @@ export const GoalTreeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         saveSprint,
         deleteSprint,
         saveTask,
+        createRecurringTasks,
+        duplicateTask,
+        duplicateSprint,
+        duplicateGoal,
         deleteTask,
         toggleTask,
         bumpTask,

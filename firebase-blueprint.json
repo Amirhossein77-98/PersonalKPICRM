@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User workspace preferences without PII fields.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lang": { "type": "string", "enum": ["fa", "en"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "defaultCurrency": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "seededSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "lang", "theme", "defaultCurrency", "seededSample", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Custom or overridden goal/KPI category.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameFa": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "color": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "nameFa", "nameEn", "color", "icon", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Time-bound high-level objective across one or more categories.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "horizon": { "type": "string", "enum": ["weekly", "monthly", "quarterly", "yearly", "custom"] },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "categoryIds": { "type": "array", "description": "Up to 10 category IDs" },
+        "manualProgress": { "type": "number" },
+        "progressMode": { "type": "string", "enum": ["auto", "manual"] },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "horizon", "startDate", "endDate", "categoryIds", "manualProgress", "progressMode", "status", "isSample", "createdAt", "updatedAt"]
+    },
+    "TargetItem": {
+      "title": "TargetItem",
+      "description": "Actionable one-time or recurring daily/weekly/monthly target.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "recurrence": { "type": "string", "enum": ["once", "daily", "weekly", "monthly"] },
+        "targetValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "unitType": { "type": "string", "enum": ["count", "percent", "currency", "time", "custom"] },
+        "unitLabel": { "type": "string", "maxLength": 24 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "categoryIds": { "type": "array", "description": "Up to 10 category IDs" },
+        "completedDates": { "type": "array", "description": "Recent ISO date keys (up to 60)" },
+        "streak": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "recurrence", "targetValue", "currentValue", "unitType", "unitLabel", "startDate", "endDate", "categoryIds", "completedDates", "streak", "status", "isSample", "createdAt", "updatedAt"]
+    },
+    "KPI": {
+      "title": "KPI",
+      "description": "Measurable key performance indicator with direction, unit, and bounded recent history.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "unitType": { "type": "string", "enum": ["number", "percent", "currency", "time", "custom"] },
+        "unitLabel": { "type": "string", "maxLength": 24 },
+        "direction": { "type": "string", "enum": ["increase", "decrease"] },
+        "startValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "targetValue": { "type": "number" },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "cadence": { "type": "string", "enum": ["daily", "weekly", "monthly", "quarterly"] },
+        "categoryIds": { "type": "array", "description": "Up to 10 category IDs" },
+        "recentSnapshots": { "type": "array", "description": "Bounded recent values (up to 30) for instant pacing charts" },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "unitType", "unitLabel", "direction", "startValue", "currentValue", "targetValue", "startDate", "endDate", "cadence", "categoryIds", "recentSnapshots", "status", "isSample", "createdAt", "updatedAt"]
+    },
+    "CheckIn": {
+      "title": "CheckIn",
+      "description": "Historical progress entry for a KPI or Target.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "enum": ["kpi", "target"] },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "value": { "type": "number" },
+        "delta": { "type": "number" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "entityType", "entityId", "value", "delta", "dateKey", "note", "createdAt"]
+    },
+    "EntityLink": {
+      "title": "EntityLink",
+      "description": "Flexible many-to-many weighted link between goals, targets, and KPIs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceType": { "type": "string", "enum": ["goal", "target", "kpi"] },
+        "sourceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["goal", "target", "kpi"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "weight": { "type": "number" },
+        "relation": { "type": "string", "enum": ["drives", "supports", "tracks"] },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "sourceType", "sourceId", "targetType", "targetId", "weight", "relation", "isSample", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user workspace preferences document."
+    },
+    "/users/{uid}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User-defined custom categories."
+    },
+    "/users/{uid}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "User time-bound goals."
+    },
+    "/users/{uid}/targets/{targetId}": {
+      "schema": { "$ref": "#/entities/TargetItem" },
+      "description": "User actionable and recurring targets."
+    },
+    "/users/{uid}/kpis/{kpiId}": {
+      "schema": { "$ref": "#/entities/KPI" },
+      "description": "User measurable KPIs with bounded snapshot history."
+    },
+    "/users/{uid}/checkins/{checkinId}": {
+      "schema": { "$ref": "#/entities/CheckIn" },
+      "description": "User check-in progress history log."
+    },
+    "/users/{uid}/links/{linkId}": {
+      "schema": { "$ref": "#/entities/EntityLink" },
+      "description": "Weighted cross-category links between goals, targets, and KPIs."
+    }
+  }
+}

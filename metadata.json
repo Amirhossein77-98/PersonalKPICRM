@@ -1,0 +1,6 @@
+{
+  "name": "Madar — مدار",
+  "description": "Mobile-first bilingual PWA to set, track, link, and analyze time-bound Goals, recurring Targets, and KPIs with cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

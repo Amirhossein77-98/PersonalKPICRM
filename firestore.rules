@@ -1,0 +1,327 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidCategoryIds(arr) {
+      return arr is list && arr.size() >= 1 && arr.size() <= 10 && arr[0] is string;
+    }
+
+    function isValidCompletedDates(arr) {
+      return arr is list && arr.size() <= 60 && (arr.size() == 0 || isValidDateKey(arr[0]));
+    }
+
+    function isValidSnapshots(arr) {
+      return arr is list && arr.size() <= 30 && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isValidStatus(val) {
+      return val in ['active', 'completed', 'archived'];
+    }
+
+    // Validation blueprints
+    function isValidUserProfile(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.lang in ['fa', 'en'] &&
+        data.theme in ['light', 'dark'] &&
+        data.defaultCurrency is string &&
+        data.defaultCurrency.size() >= 1 &&
+        data.defaultCurrency.size() <= 16 &&
+        data.seededSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.nameFa is string && data.nameFa.size() >= 1 && data.nameFa.size() <= 60 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 60 &&
+        isValidColor(data.color) &&
+        data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 32 &&
+        data.sortOrder is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.horizon in ['weekly', 'monthly', 'quarterly', 'yearly', 'custom'] &&
+        isValidDateKey(data.startDate) &&
+        isValidDateKey(data.endDate) &&
+        isValidCategoryIds(data.categoryIds) &&
+        data.manualProgress is number && data.manualProgress >= 0 && data.manualProgress <= 100 &&
+        data.progressMode in ['auto', 'manual'] &&
+        isValidStatus(data.status) &&
+        data.isSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTarget(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.recurrence in ['once', 'daily', 'weekly', 'monthly'] &&
+        data.targetValue is number && data.targetValue > 0 &&
+        data.currentValue is number && data.currentValue >= 0 &&
+        data.unitType in ['count', 'percent', 'currency', 'time', 'custom'] &&
+        data.unitLabel is string && data.unitLabel.size() <= 24 &&
+        isValidDateKey(data.startDate) &&
+        isValidDateKey(data.endDate) &&
+        isValidCategoryIds(data.categoryIds) &&
+        isValidCompletedDates(data.completedDates) &&
+        data.streak is number && data.streak >= 0 &&
+        isValidStatus(data.status) &&
+        data.isSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKpi(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.unitType in ['number', 'percent', 'currency', 'time', 'custom'] &&
+        data.unitLabel is string && data.unitLabel.size() <= 24 &&
+        data.direction in ['increase', 'decrease'] &&
+        data.startValue is number &&
+        data.currentValue is number &&
+        data.targetValue is number &&
+        isValidDateKey(data.startDate) &&
+        isValidDateKey(data.endDate) &&
+        data.cadence in ['daily', 'weekly', 'monthly', 'quarterly'] &&
+        isValidCategoryIds(data.categoryIds) &&
+        isValidSnapshots(data.recentSnapshots) &&
+        isValidStatus(data.status) &&
+        data.isSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCheckIn(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.entityType in ['kpi', 'target'] &&
+        isValidId(data.entityId) &&
+        data.value is number &&
+        data.delta is number &&
+        isValidDateKey(data.dateKey) &&
+        data.note is string && data.note.size() <= 240 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLink(data, uid) {
+      return data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidId(data.ownerId) &&
+        data.sourceType in ['goal', 'target', 'kpi'] &&
+        isValidId(data.sourceId) &&
+        data.targetType in ['goal', 'target', 'kpi'] &&
+        isValidId(data.targetId) &&
+        !(data.sourceType == data.targetType && data.sourceId == data.targetId) &&
+        data.weight is number && data.weight >= 0.1 && data.weight <= 10 &&
+        data.relation in ['drives', 'supports', 'tracks'] &&
+        data.isSample is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // User profile (preferences only, no PII)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isValidId(uid) &&
+        isVerifiedOwner(uid) &&
+        incoming().keys().hasAll(['ownerId', 'lang', 'theme', 'defaultCurrency', 'seededSample', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'lang', 'theme', 'defaultCurrency', 'seededSample', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isValidUserProfile(incoming(), uid);
+      allow update: if isValidId(uid) &&
+        isVerifiedOwner(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['lang', 'theme', 'defaultCurrency', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seededSample', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // Custom Categories
+      match /categories/{categoryId} {
+        allow get: if isValidId(uid) && isValidId(categoryId) && isOwner(uid);
+        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(categoryId) &&
+          isVerifiedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'nameFa', 'nameEn', 'color', 'icon', 'sortOrder', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'nameFa', 'nameEn', 'color', 'icon', 'sortOrder', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isValidCategory(incoming(), uid);
+        allow update: if isValidId(uid) && isValidId(categoryId) &&
+          isVerifiedOwner(uid) &&
+          isValidCategory(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nameFa', 'nameEn', 'color', 'icon', 'sortOrder', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(categoryId) && isVerifiedOwner(uid);
+      }
+
+      // Goals
+      match /goals/{goalId} {
+        allow get: if isValidId(uid) && isValidId(goalId) && isOwner(uid);
+        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(goalId) &&
+          isVerifiedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'title', 'description', 'horizon', 'startDate', 'endDate', 'categoryIds', 'manualProgress', 'progressMode', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'title', 'description', 'horizon', 'startDate', 'endDate', 'categoryIds', 'manualProgress', 'progressMode', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isValidGoal(incoming(), uid);
+        allow update: if isValidId(uid) && isValidId(goalId) &&
+          isVerifiedOwner(uid) &&
+          isValidGoal(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'horizon', 'startDate', 'endDate', 'categoryIds', 'manualProgress', 'progressMode', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['manualProgress', 'status', 'updatedAt'])
+          );
+        allow delete: if isValidId(uid) && isValidId(goalId) && isVerifiedOwner(uid);
+      }
+
+      // Targets
+      match /targets/{targetId} {
+        allow get: if isValidId(uid) && isValidId(targetId) && isOwner(uid);
+        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(targetId) &&
+          isVerifiedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'title', 'description', 'recurrence', 'targetValue', 'currentValue', 'unitType', 'unitLabel', 'startDate', 'endDate', 'categoryIds', 'completedDates', 'streak', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'title', 'description', 'recurrence', 'targetValue', 'currentValue', 'unitType', 'unitLabel', 'startDate', 'endDate', 'categoryIds', 'completedDates', 'streak', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isValidTarget(incoming(), uid);
+        allow update: if isValidId(uid) && isValidId(targetId) &&
+          isVerifiedOwner(uid) &&
+          isValidTarget(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'recurrence', 'targetValue', 'currentValue', 'unitType', 'unitLabel', 'startDate', 'endDate', 'categoryIds', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedDates', 'streak', 'currentValue', 'status', 'updatedAt'])
+          );
+        allow delete: if isValidId(uid) && isValidId(targetId) && isVerifiedOwner(uid);
+      }
+
+      // KPIs
+      match /kpis/{kpiId} {
+        allow get: if isValidId(uid) && isValidId(kpiId) && isOwner(uid);
+        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(kpiId) &&
+          isVerifiedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'title', 'description', 'unitType', 'unitLabel', 'direction', 'startValue', 'currentValue', 'targetValue', 'startDate', 'endDate', 'cadence', 'categoryIds', 'recentSnapshots', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'title', 'description', 'unitType', 'unitLabel', 'direction', 'startValue', 'currentValue', 'targetValue', 'startDate', 'endDate', 'cadence', 'categoryIds', 'recentSnapshots', 'status', 'isSample', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isValidKpi(incoming(), uid);
+        allow update: if isValidId(uid) && isValidId(kpiId) &&
+          isVerifiedOwner(uid) &&
+          isValidKpi(incoming(), uid) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'unitType', 'unitLabel', 'direction', 'startValue', 'currentValue', 'targetValue', 'startDate', 'endDate', 'cadence', 'categoryIds', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentValue', 'recentSnapshots', 'status', 'updatedAt'])
+          );
+        allow delete: if isValidId(uid) && isValidId(kpiId) && isVerifiedOwner(uid);
+      }
+
+      // Check-ins
+      match /checkins/{checkinId} {
+        allow get: if isValidId(uid) && isValidId(checkinId) && isOwner(uid);
+        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(checkinId) &&
+          isVerifiedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'entityType', 'entityId', 'value', 'delta', 'dateKey', 'note', 'createdAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'entityType', 'entityId', 'value', 'delta', 'dateKey', 'note', 'createdAt']) &&
+          incoming().createdAt == request.time &&
+          isValidCheckIn(incoming(), uid);
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(checkinId) && isVerifiedOwner(uid);
+      }
+
+      // Interconnected Links
+      match /links/{linkId} {
+        allow get: if isValidId(uid) && isValidId(linkId) && isOwner(uid);
+        allow list: if isOwner(uid) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(linkId) &&
+          isVerifiedOwner(uid) &&
+          incoming().keys().hasAll(['ownerId', 'sourceType', 'sourceId', 'targetType', 'targetId', 'weight', 'relation', 'isSample', 'createdAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'sourceType', 'sourceId', 'targetType', 'targetId', 'weight', 'relation', 'isSample', 'createdAt']) &&
+          incoming().createdAt == request.time &&
+          isValidLink(incoming(), uid);
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(linkId) && isVerifiedOwner(uid);
+      }
+    }
+  }
+}

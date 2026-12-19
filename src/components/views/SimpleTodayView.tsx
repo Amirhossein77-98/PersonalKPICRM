@@ -16,12 +16,15 @@ import {
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
-import { formatDateDisplay, formatNumberLocale, todayDateKey } from '../../lib/calendar';
+import { addDays, formatDateDisplay, formatNumberLocale, todayDateKey } from '../../lib/calendar';
 import { getGoalTreeProgress } from '../../lib/gamification';
 import { getCategoryLabel } from '../../lib/i18n';
 import type { Goal, TaskItem } from '../../lib/types';
-import { EmptyState, ProgressRing, SkeletonList } from '../ui/Primitives';
+import { OrbitBloom } from '../ui/OrbitBloom';
+import { CategoryIcon, EmptyState, SkeletonList } from '../ui/Primitives';
 import { TaskRow } from '../ui/TaskRow';
+
+type ScopeMode = 'today' | 'week' | 'month';
 
 interface SimpleTodayViewProps {
   onNewGoal: () => void;
@@ -49,17 +52,26 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
     convertLegacyKpi,
   } = useGoalTree();
 
+  const [scope, setScope] = useState<ScopeMode>('today');
   const [seeding, setSeeding] = useState(false);
   const [convertingId, setConvertingId] = useState<string | null>(null);
   const [goalFilter, setGoalFilter] = useState<string>('all');
   const [showDoneToday, setShowDoneToday] = useState(true);
   const [showUpcoming, setShowUpcoming] = useState(false);
+
   const today = todayDateKey();
+  const weekEnd = addDays(today, 6);
+  const monthEnd = addDays(today, 29);
 
   const activeGoals = useMemo(() => goals.filter((g) => g.status !== 'archived'), [goals]);
   const activeGoalIds = useMemo(() => new Set(activeGoals.map((g) => g.id)), [activeGoals]);
   const activeSprintIds = useMemo(
-    () => new Set(sprints.filter((s) => s.status !== 'archived' && activeGoalIds.has(s.goalId)).map((s) => s.id)),
+    () =>
+      new Set(
+        sprints
+          .filter((s) => s.status !== 'archived' && activeGoalIds.has(s.goalId))
+          .map((s) => s.id)
+      ),
     [sprints, activeGoalIds]
   );
 
@@ -74,37 +86,52 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
       return true;
     });
 
+    const scopeEnd = scope === 'today' ? today : scope === 'week' ? weekEnd : monthEnd;
+    const scopeStart = scope === 'today' ? today : scope === 'week' ? addDays(today, -6) : addDays(today, -29);
+
     const overdue = visible
       .filter((tk) => !tk.completed && tk.dueDate && tk.dueDate < today)
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-    const dueToday = visible
-      .filter((tk) => !tk.completed && (!tk.dueDate || tk.dueDate === today))
+
+    const dueInScope = visible
+      .filter((tk) => {
+        if (tk.completed) return false;
+        if (!tk.dueDate) return scope === 'today';
+        return tk.dueDate >= today && tk.dueDate <= scopeEnd;
+      })
+      .sort((a, b) => (a.dueDate || today).localeCompare(b.dueDate || today) || b.xp - a.xp);
+
+    const doneInScope = visible
+      .filter((tk) => {
+        if (!tk.completed) return false;
+        if (scope === 'today') return tk.completedDate === today;
+        return Boolean(tk.completedDate) && tk.completedDate >= scopeStart && tk.completedDate <= today;
+      })
       .sort((a, b) => b.xp - a.xp);
+
     const upcoming = visible
-      .filter((tk) => !tk.completed && tk.dueDate > today)
+      .filter((tk) => !tk.completed && tk.dueDate > scopeEnd)
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-    const doneToday = visible
-      .filter((tk) => tk.completed && tk.completedDate === today)
-      .sort((a, b) => b.xp - a.xp);
 
-    const todayTotal = dueToday.length + doneToday.length;
-    const todayPct = todayTotal > 0 ? Math.round((doneToday.length / todayTotal) * 100) : 0;
+    const scopeTotal = dueInScope.length + doneInScope.length;
+    const scopePct = scopeTotal > 0 ? Math.round((doneInScope.length / scopeTotal) * 100) : 0;
+    const remaining = dueInScope.length;
 
-    return { overdue, dueToday, upcoming, doneToday, todayTotal, todayPct };
-  }, [tasks, activeSprintIds, goalFilter, today]);
+    return { overdue, dueInScope, doneInScope, upcoming, scopeTotal, scopePct, remaining };
+  }, [tasks, activeSprintIds, goalFilter, scope, today, weekEnd, monthEnd]);
 
   const getGoalTitle = (gid: string) => goals.find((g) => g.id === gid)?.title || '';
   const getSprintTitle = (sid: string) => sprints.find((s) => s.id === sid)?.title || '';
   const getGoalColor = (gid: string) => {
     const g = goals.find((x) => x.id === gid);
     const c = categories.find((cat) => cat.id === g?.categoryIds[0]);
-    return c?.color || 'var(--accent-main)';
+    return c?.color || 'var(--am-action)';
   };
 
   if (loading || treeLoading) {
     return (
-      <div className="space-y-5">
-        <div className="h-36 rounded-3xl glass-card animate-pulse" />
+      <div className="space-y-6">
+        <div className="h-56 rounded-[32px] surface-card animate-pulse" />
         <SkeletonList count={3} />
       </div>
     );
@@ -125,91 +152,135 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
     legacyTargets.length === 0 &&
     legacyKpis.length === 0;
 
+  const scopeLabels: Record<ScopeMode, string> = {
+    today: lang === 'fa' ? 'امروز' : 'Today',
+    week: lang === 'fa' ? 'هفته' : 'Week',
+    month: lang === 'fa' ? 'ماه' : 'Month',
+  };
+
+  const interpretationText =
+    grouped.scopeTotal === 0
+      ? lang === 'fa'
+        ? 'هنوز تسکی برای این بازه ثبت نشده است.'
+        : 'No tasks scheduled in this window yet.'
+      : grouped.remaining === 0
+        ? lang === 'fa'
+          ? 'همهٔ تسک‌های این بازه تکمیل شد.'
+          : 'All tasks in this window are complete.'
+        : lang === 'fa'
+          ? `${formatNumberLocale(grouped.remaining, lang, 0)} تسک تا هدف این بازه مانده است.`
+          : `${formatNumberLocale(grouped.remaining, lang, 0)} tasks left to reach this target.`;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {loadError && (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/12 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-[24px] border border-[var(--am-terracotta)]/40 bg-[var(--am-peach)]/45 dark:bg-[var(--am-peach)]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-amber-800 dark:text-amber-300">{t.syncErrorTitle}</div>
+            <div className="text-sm font-bold text-ink">{t.syncErrorTitle}</div>
             <p className="mt-0.5 text-xs text-ink-secondary break-words line-clamp-2">{loadError}</p>
           </div>
           <button
             type="button"
             onClick={retrySync}
-            className="min-h-[38px] px-5 rounded-full bg-amber-600 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            className="am-press min-h-[40px] px-5 rounded-full bg-[var(--am-terracotta)] text-white text-xs font-bold whitespace-nowrap shrink-0"
           >
             {t.retryLabel}
           </button>
         </div>
       )}
 
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      {/* AMDesignPro §3 Toolbar: Title + Scope Segmented Control (pale backing + persistent underline) */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <p className="text-xs font-medium text-ink-muted">{formatDateDisplay(today, lang, 'full')}</p>
+          <h1 className="text-2xl sm:text-[1.9rem] font-extrabold tracking-tight text-ink leading-tight">
+            {scopeLabels[scope]}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <span>{formatDateDisplay(today, lang, 'full')}</span>
             {guideDismissed && !isBrandNew && (
-              <button
-                type="button"
-                onClick={() => setGuideDismissed(false)}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-accent transition-colors"
-              >
-                <HelpCircle className="h-3 w-3" />
-                <span>{t.showGuide}</span>
-              </button>
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => setGuideDismissed(false)}
+                  className="inline-flex items-center gap-1 font-semibold text-accent hover:opacity-80"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  <span>{t.showGuide}</span>
+                </button>
+              </>
             )}
           </div>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-ink">{t.navToday}</h1>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onNewGoal}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full glass-card text-xs font-semibold text-ink hover:border-accent/45 transition-colors whitespace-nowrap"
+
+        {/* Scope Segmented Control with gliding pale backing + persistent underline (worked-examples §3) */}
+        {!isBrandNew && (
+          <div
+            role="tablist"
+            aria-label={t.todayProgressLabel}
+            className="self-start sm:self-auto inline-flex items-center gap-1 p-1 rounded-full bg-elevated/90 border border-line"
           >
-            <Plus className="h-3.5 w-3.5 text-accent" />
-            <span>{t.newGoal}</span>
-          </button>
-          {activeGoals.length > 0 && activeSprintIds.size > 0 && (
-            <button
-              type="button"
-              onClick={() => onNewTask(goalFilter !== 'all' ? goalFilter : undefined)}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-5 rounded-full bg-accent text-on-accent text-xs font-semibold hover:bg-accent-hover shadow-sm transition-colors whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>{t.newTask}</span>
-            </button>
-          )}
-        </div>
+            {(['today', 'week', 'month'] as ScopeMode[]).map((mode) => {
+              const active = scope === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setScope(mode)}
+                  className={`am-press relative min-h-[38px] px-5 rounded-full text-xs whitespace-nowrap ${
+                    active ? 'font-extrabold text-accent' : 'font-semibold text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="todayScopeGlide"
+                      className="absolute inset-0 rounded-full bg-surface border border-line shadow-xs"
+                      transition={{ duration: 0.24, ease: [0.2, 0.85, 0.22, 1] }}
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 ${
+                      active ? 'underline underline-offset-[5px] decoration-2' : ''
+                    }`}
+                  >
+                    {scopeLabels[mode]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Dismissible 3-Step Micro Guide Bar */}
       {!guideDismissed && (
-        <div className="rounded-full glass-card px-4 py-2 flex items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-ink-secondary">
+        <div className="rounded-full surface-card px-4 py-2 flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-ink-secondary">
             <span className="text-ink-muted">{t.howItWorksTitle}:</span>
             <span>{t.step1Short}</span>
             <span aria-hidden="true" className="text-ink-muted">→</span>
             <span>{t.step2Short}</span>
             <span aria-hidden="true" className="text-ink-muted">→</span>
-            <span className="text-accent">{t.step3Short}</span>
+            <span className="text-accent font-bold">{t.step3Short}</span>
           </div>
           <button
             type="button"
             onClick={() => setGuideDismissed(true)}
             aria-label={t.hideGuide}
-            className="h-7 w-7 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated shrink-0"
+            className="am-press h-7 w-7 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated shrink-0"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      {/* Legacy Targets/KPIs 1-Tap Conversion Card */}
+      {/* Legacy Targets/KPIs 1-Tap Conversion */}
       {(legacyTargets.length > 0 || legacyKpis.length > 0) && (
-        <section className="rounded-3xl border border-amber-500/35 bg-amber-500/10 p-5 space-y-3">
+        <section className="rounded-[28px] border border-[var(--am-terracotta)]/35 bg-[var(--am-peach)]/35 p-5 space-y-3">
           <div className="flex items-start gap-2.5">
-            <ArrowLeftRight className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <ArrowLeftRight className="h-5 w-5 text-[var(--am-terracotta)] shrink-0 mt-0.5" />
             <div>
               <h2 className="text-sm font-bold text-ink">{t.legacyBannerTitle}</h2>
               <p className="mt-0.5 text-xs text-ink-secondary">{t.legacyBannerDesc}</p>
@@ -219,7 +290,7 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
             {legacyTargets.map((item) => (
               <div
                 key={`lt_${item.id}`}
-                className="flex items-center justify-between gap-3 rounded-full bg-surface/85 border border-line px-4 py-2"
+                className="flex items-center justify-between gap-3 rounded-full bg-surface border border-line px-4 py-2"
               >
                 <span className="text-xs font-semibold text-ink truncate">{item.title}</span>
                 <button
@@ -229,7 +300,7 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
                     setConvertingId(item.id);
                     void convertLegacyTarget(item).finally(() => setConvertingId(null));
                   }}
-                  className="min-h-[32px] px-3.5 rounded-full bg-accent text-on-accent text-[11px] font-semibold hover:bg-accent-hover disabled:opacity-60 whitespace-nowrap shrink-0"
+                  className="am-press min-h-[34px] px-4 rounded-full bg-accent text-on-accent text-[11px] font-bold disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
                   {t.convertToSimple}
                 </button>
@@ -238,7 +309,7 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
             {legacyKpis.map((item) => (
               <div
                 key={`lk_${item.id}`}
-                className="flex items-center justify-between gap-3 rounded-full bg-surface/85 border border-line px-4 py-2"
+                className="flex items-center justify-between gap-3 rounded-full bg-surface border border-line px-4 py-2"
               >
                 <span className="text-xs font-semibold text-ink truncate">{item.title}</span>
                 <button
@@ -248,7 +319,7 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
                     setConvertingId(item.id);
                     void convertLegacyKpi(item).finally(() => setConvertingId(null));
                   }}
-                  className="min-h-[32px] px-3.5 rounded-full bg-accent text-on-accent text-[11px] font-semibold hover:bg-accent-hover disabled:opacity-60 whitespace-nowrap shrink-0"
+                  className="am-press min-h-[34px] px-4 rounded-full bg-accent text-on-accent text-[11px] font-bold disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
                   {t.convertToSimple}
                 </button>
@@ -269,329 +340,379 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
           lang={lang}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Primary Column: Smart Time-Grouped Tasks */}
-          <div className="lg:col-span-8 space-y-5 min-w-0">
-            {/* Goal Quick Filter Pills */}
-            {activeGoals.length > 1 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                <button
-                  type="button"
-                  onClick={() => setGoalFilter('all')}
-                  className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
-                    goalFilter === 'all' ? 'bg-ink text-canvas' : 'glass-card text-ink-secondary hover:bg-elevated'
-                  }`}
-                >
-                  {t.quickFilterGoalAll}
-                </button>
-                {activeGoals.map((g) => {
-                  const active = goalFilter === g.id;
-                  return (
+        <>
+          {/* AMDesignPro Liquid Orbit Hero: Answer + Interpretation + Botanical Bloom + Action */}
+          <section className="am-orbit-hero rounded-[32px] p-6 sm:p-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-3.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-white/80">
+                  <span>{t.todayProgressLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums text-[#a8f5de]">
+                    {formatNumberLocale(grouped.scopePct, lang, 0)}%
+                  </span>
+                </div>
+
+                {/* Answer (Dominant Number) */}
+                <div>
+                  <strong className="text-4xl sm:text-[2.75rem] font-extrabold tracking-tight leading-none tabular-nums text-white">
+                    {formatNumberLocale(grouped.doneInScope.length, lang, 0)} /{' '}
+                    {formatNumberLocale(grouped.scopeTotal, lang, 0)}
+                  </strong>
+                  {/* Interpretation */}
+                  <p className="mt-2 text-sm font-medium text-white/82">{interpretationText}</p>
+                </div>
+
+                {/* Goal Filter Capsule Strip */}
+                {activeGoals.length > 1 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 max-w-full">
                     <button
-                      key={g.id}
                       type="button"
-                      onClick={() => setGoalFilter(g.id)}
-                      className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 max-w-[180px] truncate ${
-                        active ? 'bg-accent text-on-accent' : 'glass-card text-ink-secondary hover:bg-elevated'
+                      onClick={() => setGoalFilter('all')}
+                      className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
+                        goalFilter === 'all'
+                          ? 'am-orbit-glass-active'
+                          : 'am-orbit-glass text-white/90 hover:bg-white/20'
                       }`}
                     >
-                      {g.title}
+                      {t.quickFilterGoalAll}
                     </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Overdue Section */}
-            {grouped.overdue.length > 0 && (
-              <section className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="h-4 w-4 text-rose-500 shrink-0" />
-                    <h2 className="text-sm font-bold text-rose-600 dark:text-rose-400">
-                      {t.overdueTitle}
-                    </h2>
-                    <span className="text-xs font-semibold text-ink-muted tabular-nums">
-                      ({formatNumberLocale(grouped.overdue.length, lang, 0)})
-                    </span>
+                    {activeGoals.map((g) => {
+                      const active = goalFilter === g.id;
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setGoalFilter(g.id)}
+                          className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap shrink-0 max-w-[180px] truncate ${
+                            active
+                              ? 'am-orbit-glass-active'
+                              : 'am-orbit-glass text-white/90 hover:bg-white/20'
+                          }`}
+                        >
+                          {g.title}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void moveOverdueToToday(grouped.overdue)}
-                    className="min-h-[30px] px-3 rounded-full bg-rose-500/12 text-rose-600 dark:text-rose-400 text-[11px] font-semibold hover:bg-rose-500/20 transition-colors whitespace-nowrap"
-                  >
-                    {t.moveAllToToday}
-                  </button>
-                </div>
-                <div className="space-y-2">
-                  {grouped.overdue.map((tk) => (
-                    <TaskRow
-                      key={tk.id}
-                      task={tk}
-                      subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
-                      accentColor="#EF4444"
-                      onEdit={onEditTask}
-                      showDueDate
-                      showPostpone
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+                )}
 
-            {/* Today Section */}
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-ink">{t.todaySectionTitle}</h2>
-                  <span className="text-xs font-semibold text-ink-muted tabular-nums">
-                    ({formatNumberLocale(grouped.dueToday.length, lang, 0)})
-                  </span>
-                </div>
-                <span className="text-xs font-semibold text-ink-muted tabular-nums">
-                  {formatNumberLocale(grouped.doneToday.length, lang, 0)} {t.doneToday}
-                </span>
-              </div>
-
-              {grouped.dueToday.length === 0 ? (
-                <div className="rounded-3xl glass-card p-6 text-center space-y-2.5">
-                  {grouped.doneToday.length > 0 ? (
-                    <div className="inline-flex items-center justify-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
-                      <CheckCircle2 className="h-5 w-5" />
-                      <span>{t.allTasksDoneTitle}</span>
-                      <Sparkles className="h-4 w-4" />
-                    </div>
-                  ) : (
-                    <>
-                      <p className="text-sm font-semibold text-ink">{t.noTasksTodayTitle}</p>
-                      <p className="text-xs text-ink-muted">{t.noTasksTodayDesc}</p>
-                    </>
-                  )}
-                  <div className="pt-1 flex justify-center gap-2">
+                {/* Decisive Action Row */}
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  {activeGoals.length > 0 && activeSprintIds.size > 0 && (
                     <button
                       type="button"
-                      onClick={() =>
-                        activeGoals.length === 0 || activeSprintIds.size === 0
-                          ? onNewGoal()
-                          : onNewTask(goalFilter !== 'all' ? goalFilter : undefined)
-                      }
-                      className="min-h-[38px] inline-flex items-center gap-1.5 px-5 rounded-full bg-accent text-on-accent text-xs font-semibold"
+                      onClick={() => onNewTask(goalFilter !== 'all' ? goalFilter : undefined)}
+                      className="am-press am-orbit-glass-active min-h-[46px] px-6 rounded-full text-sm font-extrabold inline-flex items-center gap-2 whitespace-nowrap"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>{activeGoals.length === 0 ? t.newGoal : t.newTask}</span>
+                      <Plus className="h-4 w-4" />
+                      <span>{t.newTask}</span>
                     </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {grouped.dueToday.map((tk) => (
-                    <TaskRow
-                      key={tk.id}
-                      task={tk}
-                      subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
-                      accentColor={getGoalColor(tk.goalId)}
-                      onEdit={onEditTask}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Collapsible Done Today Section */}
-            {grouped.doneToday.length > 0 && (
-              <section className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDoneToday((p) => !p)}
-                  className="w-full flex items-center justify-between gap-2 px-1 py-1 text-start"
-                >
-                  <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>{t.doneTodayTitle}</span>
-                    <span className="text-ink-muted tabular-nums">
-                      ({formatNumberLocale(grouped.doneToday.length, lang, 0)})
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-ink-muted transition-transform ${showDoneToday ? 'rotate-180' : ''}`}
-                  />
-                </button>
-                <AnimatePresence initial={false}>
-                  {showDoneToday && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.18 }}
-                      className="overflow-hidden space-y-2"
-                    >
-                      {grouped.doneToday.map((tk) => (
-                        <TaskRow
-                          key={tk.id}
-                          task={tk}
-                          subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
-                          accentColor="#10B981"
-                          onEdit={onEditTask}
-                        />
-                      ))}
-                    </motion.div>
                   )}
-                </AnimatePresence>
-              </section>
-            )}
-
-            {/* Collapsible Upcoming Section (collapsed by default!) */}
-            {grouped.upcoming.length > 0 && (
-              <section className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowUpcoming((p) => !p)}
-                  className="w-full rounded-full glass-card px-4 py-2.5 flex items-center justify-between gap-2 hover:border-accent/40 transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2 text-xs font-bold text-ink-secondary">
-                    <CalendarClock className="h-4 w-4 text-accent" />
-                    <span>{t.upcomingSectionTitle}</span>
-                    <span className="text-ink-muted tabular-nums">
-                      ({formatNumberLocale(grouped.upcoming.length, lang, 0)})
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-ink-muted transition-transform ${showUpcoming ? 'rotate-180' : ''}`}
-                  />
-                </button>
-                <AnimatePresence initial={false}>
-                  {showUpcoming && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.18 }}
-                      className="overflow-hidden space-y-2"
-                    >
-                      {grouped.upcoming.slice(0, 20).map((tk) => (
-                        <TaskRow
-                          key={tk.id}
-                          task={tk}
-                          subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
-                          accentColor={getGoalColor(tk.goalId)}
-                          onEdit={onEditTask}
-                          showDueDate
-                        />
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </section>
-            )}
-          </div>
-
-          {/* Secondary Column: Today Progress Ring, XP Level & Active Goals */}
-          <aside className="lg:col-span-4 space-y-4 min-w-0 lg:sticky lg:top-6">
-            {/* Today's Ring + Level Hero Card */}
-            <section className="rounded-3xl glass-card p-5 space-y-4">
-              <div className="flex items-center gap-4">
-                <ProgressRing
-                  value={grouped.todayTotal > 0 ? grouped.todayPct : stats.level.progressPct}
-                  size={74}
-                  strokeWidth={6}
-                  color={grouped.todayPct === 100 && grouped.todayTotal > 0 ? '#10B981' : 'var(--accent-main)'}
-                >
-                  <div className="text-center leading-tight">
-                    <div className="text-sm font-extrabold text-ink tabular-nums">
-                      {formatNumberLocale(grouped.todayTotal > 0 ? grouped.todayPct : stats.level.progressPct, lang, 0)}%
-                    </div>
-                  </div>
-                </ProgressRing>
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="text-xs font-semibold text-ink-muted">{t.todayProgressLabel}</div>
-                  <div className="text-lg font-extrabold text-ink tabular-nums">
-                    {formatNumberLocale(grouped.doneToday.length, lang, 0)} /{' '}
-                    {formatNumberLocale(grouped.todayTotal, lang, 0)}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-ink-secondary tabular-nums">
-                    <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
-                      <Flame className="h-3.5 w-3.5" />
-                      {formatNumberLocale(stats.streak, lang, 0)} {t.days}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-accent">
-                      <Trophy className="h-3.5 w-3.5" />
-                      {t.levelLabel} {formatNumberLocale(stats.level.level, lang, 0)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-line space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold">
-                  <span className="text-ink-secondary tabular-nums">
-                    {formatNumberLocale(stats.totalXp, lang, 0)} {t.xpLabel}
-                  </span>
-                  <span className="text-ink-muted tabular-nums">
-                    {formatNumberLocale(stats.level.currentLevelXp, lang, 0)} /{' '}
-                    {formatNumberLocale(stats.level.nextLevelXp, lang, 0)}
-                  </span>
-                </div>
-                <div className="h-2.5 w-full rounded-full bg-elevated overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-[width] duration-300"
-                    style={{ width: `${stats.level.progressPct}%` }}
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Active Goals Compact List */}
-            {activeGoals.length > 0 && (
-              <section className="rounded-3xl glass-card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <h2 className="text-sm font-bold text-ink">{t.activeGoalsStrip}</h2>
                   <button
                     type="button"
                     onClick={onNewGoal}
-                    className="text-xs font-semibold text-accent hover:opacity-80 inline-flex items-center gap-1"
+                    className="am-press am-orbit-glass min-h-[46px] px-5 rounded-full text-sm font-bold text-white inline-flex items-center gap-2 hover:bg-white/22 whitespace-nowrap"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-4 w-4" />
                     <span>{t.newGoal}</span>
                   </button>
                 </div>
-                <div className="space-y-2">
-                  {activeGoals.map((goal: Goal) => {
-                    const prog = getGoalTreeProgress(goal, sprints, tasks);
-                    const cat = categories.find((c) => c.id === goal.categoryIds[0]);
-                    return (
+              </div>
+
+              {/* AMDesignPro Botanical Progress Artwork (seed -> seedling -> leaves -> bloom) */}
+              <div className="hidden sm:flex items-center justify-center shrink-0">
+                <OrbitBloom
+                  pct={grouped.scopeTotal > 0 ? grouped.scopePct : 0}
+                  size={134}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Calm Single-Plane Bento Grid (Flat hairline lists inside paper planes!) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-8 space-y-6 min-w-0">
+              {/* Overdue Single-Plane Panel */}
+              {grouped.overdue.length > 0 && (
+                <section className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-[var(--am-error)] shrink-0" />
+                      <h2 className="text-[17px] font-extrabold text-[var(--am-error)]">
+                        {t.overdueTitle}
+                      </h2>
+                      <span className="text-xs font-bold text-ink-muted tabular-nums">
+                        ({formatNumberLocale(grouped.overdue.length, lang, 0)})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void moveOverdueToToday(grouped.overdue)}
+                      className="am-press min-h-[36px] px-4 rounded-full bg-[var(--am-peach)] text-[#8c3d0d] dark:text-[#ffd8bf] text-xs font-bold hover:opacity-90 whitespace-nowrap"
+                    >
+                      {t.moveAllToToday}
+                    </button>
+                  </div>
+                  <div className="rounded-[28px] surface-card overflow-hidden">
+                    {grouped.overdue.map((tk) => (
+                      <TaskRow
+                        key={tk.id}
+                        flat
+                        task={tk}
+                        subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
+                        accentColor="var(--am-error)"
+                        onEdit={onEditTask}
+                        showDueDate
+                        showPostpone
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Active Scope Tasks Panel */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-extrabold text-ink">
+                      {scope === 'today' ? t.todaySectionTitle : scopeLabels[scope]}
+                    </h2>
+                    <span className="text-xs font-bold text-ink-muted tabular-nums">
+                      ({formatNumberLocale(grouped.dueInScope.length, lang, 0)})
+                    </span>
+                  </div>
+                  <span className="text-xs font-semibold text-ink-muted tabular-nums">
+                    {formatNumberLocale(grouped.doneInScope.length, lang, 0)} {t.doneToday}
+                  </span>
+                </div>
+
+                {grouped.dueInScope.length === 0 ? (
+                  <div className="rounded-[28px] surface-card p-8 text-center space-y-3">
+                    {grouped.doneInScope.length > 0 ? (
+                      <div className="inline-flex items-center justify-center gap-2 text-[var(--am-good)] font-extrabold text-base">
+                        <CheckCircle2 className="h-5 w-5" />
+                        <span>{t.allTasksDoneTitle}</span>
+                        <Sparkles className="h-4 w-4" />
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-base font-bold text-ink">{t.noTasksTodayTitle}</p>
+                        <p className="text-sm text-ink-secondary">{t.noTasksTodayDesc}</p>
+                      </>
+                    )}
+                    <div className="pt-1 flex justify-center">
                       <button
-                        key={goal.id}
                         type="button"
-                        onClick={() => onOpenGoalInTree(goal.id)}
-                        className="w-full rounded-2xl bg-elevated/50 hover:bg-elevated p-3 text-start flex items-center gap-3 transition-colors"
+                        onClick={() =>
+                          activeGoals.length === 0 || activeSprintIds.size === 0
+                            ? onNewGoal()
+                            : onNewTask(goalFilter !== 'all' ? goalFilter : undefined)
+                        }
+                        className="am-press min-h-[44px] inline-flex items-center gap-1.5 px-6 rounded-full bg-accent text-on-accent text-sm font-bold"
                       >
-                        <ProgressRing
-                          value={prog.pct}
-                          size={44}
-                          strokeWidth={4.5}
-                          color={prog.isComplete ? '#10B981' : cat?.color || 'var(--accent-main)'}
+                        <Plus className="h-4 w-4" />
+                        <span>{activeGoals.length === 0 ? t.newGoal : t.newTask}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-[28px] surface-card overflow-hidden">
+                    {grouped.dueInScope.map((tk) => (
+                      <TaskRow
+                        key={tk.id}
+                        flat
+                        task={tk}
+                        subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
+                        accentColor={getGoalColor(tk.goalId)}
+                        onEdit={onEditTask}
+                        showDueDate={scope !== 'today'}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Collapsible Completed Panel */}
+              {grouped.doneInScope.length > 0 && (
+                <section className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowDoneToday((p) => !p)}
+                    className="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-start rounded-full hover:bg-elevated/60 transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2 text-sm font-bold text-[var(--am-good)]">
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>{t.doneTodayTitle}</span>
+                      <span className="text-ink-muted tabular-nums">
+                        ({formatNumberLocale(grouped.doneInScope.length, lang, 0)})
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-ink-muted transition-transform ${showDoneToday ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {showDoneToday && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="rounded-[28px] surface-card overflow-hidden">
+                          {grouped.doneInScope.map((tk) => (
+                            <TaskRow
+                              key={tk.id}
+                              flat
+                              task={tk}
+                              subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
+                              accentColor="var(--am-good)"
+                              onEdit={onEditTask}
+                              showDueDate={scope !== 'today'}
+                            />
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </section>
+              )}
+
+              {/* Collapsible Upcoming Panel */}
+              {grouped.upcoming.length > 0 && (
+                <section className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowUpcoming((p) => !p)}
+                    className="am-press w-full rounded-full surface-card px-5 py-3 flex items-center justify-between gap-2 hover:border-accent/45"
+                  >
+                    <span className="inline-flex items-center gap-2 text-sm font-bold text-ink-secondary">
+                      <CalendarClock className="h-4 w-4 text-accent" />
+                      <span>{t.upcomingSectionTitle}</span>
+                      <span className="text-ink-muted tabular-nums">
+                        ({formatNumberLocale(grouped.upcoming.length, lang, 0)})
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-ink-muted transition-transform ${showUpcoming ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {showUpcoming && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="rounded-[28px] surface-card overflow-hidden">
+                          {grouped.upcoming.slice(0, 20).map((tk) => (
+                            <TaskRow
+                              key={tk.id}
+                              flat
+                              task={tk}
+                              subtitle={[getGoalTitle(tk.goalId), getSprintTitle(tk.sprintId)].filter(Boolean).join(' · ')}
+                              accentColor={getGoalColor(tk.goalId)}
+                              onEdit={onEditTask}
+                              showDueDate
+                            />
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </section>
+              )}
+            </div>
+
+            {/* Secondary Column: Quiet Tonal Summary Fields + Active Goals Ledger */}
+            <aside className="lg:col-span-4 space-y-5 min-w-0 lg:sticky lg:top-[100px]">
+              {/* AMDesignPro Flat Tonal Pair (mint / peach — zero competing shadows) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-[24px] p-4" style={{ backgroundColor: 'var(--am-mint)' }}>
+                  <div className="text-xs font-semibold text-ink/75 inline-flex items-center gap-1">
+                    <Trophy className="h-3.5 w-3.5 text-accent" />
+                    <span>{t.levelLabel}</span>
+                  </div>
+                  <div className="mt-1.5 text-2xl font-extrabold text-ink tabular-nums">
+                    {formatNumberLocale(stats.level.level, lang, 0)}
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-semibold text-ink/70 tabular-nums">
+                    {formatNumberLocale(stats.totalXp, lang, 0)} {t.xpLabel}
+                  </div>
+                </div>
+
+                <div className="rounded-[24px] p-4" style={{ backgroundColor: 'var(--am-peach)' }}>
+                  <div className="text-xs font-semibold text-ink/75 inline-flex items-center gap-1">
+                    <Flame className="h-3.5 w-3.5 text-[var(--am-terracotta)]" />
+                    <span>{t.statsStreak}</span>
+                  </div>
+                  <div className="mt-1.5 text-2xl font-extrabold text-ink tabular-nums">
+                    {formatNumberLocale(stats.streak, lang, 0)}
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-semibold text-ink/70">
+                    {t.days}
+                  </div>
+                </div>
+              </div>
+
+              {/* Active Goals Ledger (AMDesignPro hairline rows + tinted symbols) */}
+              {activeGoals.length > 0 && (
+                <section className="rounded-[28px] surface-card p-5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <h2 className="text-[17px] font-extrabold text-ink">{t.activeGoalsStrip}</h2>
+                    <button
+                      type="button"
+                      onClick={onNewGoal}
+                      className="text-xs font-bold text-accent hover:opacity-80 inline-flex items-center gap-1"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{t.newGoal}</span>
+                    </button>
+                  </div>
+                  <div>
+                    {activeGoals.map((goal: Goal) => {
+                      const prog = getGoalTreeProgress(goal, sprints, tasks);
+                      const cat = categories.find((c) => c.id === goal.categoryIds[0]);
+                      return (
+                        <button
+                          key={goal.id}
+                          type="button"
+                          onClick={() => onOpenGoalInTree(goal.id)}
+                          className="am-row-divider am-press w-full py-3 px-2 -mx-2 rounded-[18px] hover:bg-elevated/60 text-start flex items-center gap-3"
                         >
-                          <span className="text-[10px] font-bold tabular-nums text-ink">
+                          <div
+                            className="am-symbol h-[42px] w-[42px]"
+                            style={{ backgroundColor: cat ? `${cat.color}20` : 'var(--am-lilac)' }}
+                          >
+                            <CategoryIcon
+                              name={cat?.icon || 'Target'}
+                              color={cat?.color || 'var(--am-action)'}
+                              className="h-5 w-5"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-bold text-ink truncate">{goal.title}</div>
+                            <div className="mt-0.5 text-xs text-ink-muted tabular-nums">
+                              {cat ? `${getCategoryLabel(cat, lang)} · ` : ''}
+                              {formatNumberLocale(prog.taskDone, lang, 0)}/{formatNumberLocale(prog.taskTotal, lang, 0)} {t.task}
+                            </div>
+                          </div>
+                          <span className="text-sm font-extrabold tabular-nums text-accent shrink-0">
                             {formatNumberLocale(prog.pct, lang, 0)}%
                           </span>
-                        </ProgressRing>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-ink truncate">{goal.title}</div>
-                          <div className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                            {cat ? `${getCategoryLabel(cat, lang)} · ` : ''}
-                            {formatNumberLocale(prog.taskDone, lang, 0)}/{formatNumberLocale(prog.taskTotal, lang, 0)} {t.task}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-          </aside>
-        </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+            </aside>
+          </div>
+        </>
       )}
     </div>
   );

@@ -109,7 +109,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ initialKpiId, onCh
                   {t.expected}: {formatNumberLocale(selectedPacing.expectedPct, lang, 1)}%
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className={selectedPacing.gapPct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                <span className={selectedPacing.gapPct >= 0 ? 'text-blue-600 dark:text-sky-400' : 'text-rose-600 dark:text-rose-400'}>
                   {t.gap}: {selectedPacing.gapPct > 0 ? '+' : ''}
                   {formatNumberLocale(selectedPacing.gapPct, lang, 1)}%
                 </span>

@@ -196,7 +196,7 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
         <button
           type="button"
           onClick={onNewGoal}
-          className="self-start sm:self-auto min-h-[42px] inline-flex items-center gap-1.5 px-5 rounded-full bg-accent text-on-accent text-xs font-semibold hover:bg-accent-hover shadow-sm transition-colors whitespace-nowrap"
+          className="am-press self-start sm:self-auto min-h-[44px] inline-flex items-center gap-1.5 px-6 rounded-full bg-accent text-on-accent text-sm font-bold hover:bg-accent-hover shadow-sm whitespace-nowrap"
         >
           <Plus className="h-4 w-4" />
           <span>{t.newGoal}</span>
@@ -206,27 +206,27 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
       {/* Search & Status Segmented Controls */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
         <div className="relative flex-1 min-w-0">
-          <Search className="h-4 w-4 text-ink-muted absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="h-4 w-4 text-ink-muted absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.goalsSearchPlaceholder}
-            className="w-full min-h-[42px] rounded-full glass-card ps-10 pe-9 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent"
+            className="w-full min-h-[46px] rounded-full surface-card ps-11 pe-10 text-sm text-ink placeholder:text-ink-muted focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label={t.close}
-              className="absolute end-2.5 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full inline-flex items-center justify-center text-ink-muted hover:bg-elevated"
+              className="am-press absolute end-2.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full inline-flex items-center justify-center text-ink-muted hover:bg-elevated"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
 
-        <div className="inline-flex items-center p-1 rounded-full glass-card self-start sm:self-auto">
+        <div className="inline-flex items-center p-1.5 rounded-full bg-elevated/85 border border-line self-start sm:self-auto">
           {(
             [
               { id: 'active' as const, label: t.tabActive, count: counts.active },
@@ -240,12 +240,12 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setBucket(tab.id)}
-                className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                  active ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
+                className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  active ? 'bg-surface text-accent shadow-xs border border-line' : 'text-ink-secondary hover:text-ink'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className={`tabular-nums text-[10px] ${active ? 'opacity-90' : 'text-ink-muted'}`}>
+                <span className={`tabular-nums text-[11px] ${active ? 'text-accent' : 'text-ink-muted'}`}>
                   {formatNumberLocale(tab.count, lang, 0)}
                 </span>
               </button>
@@ -401,10 +401,10 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
             const cat = categories.find((c) => c.id === goal.categoryIds[0]);
             const isOpen = expandedGoalId === goal.id || Boolean(normalizedQuery);
             const goalSprints = sprints.filter((s) => s.goalId === goal.id && s.status !== 'archived');
-            const color = prog.isComplete ? '#10B981' : cat?.color || 'var(--accent-main)';
+            const color = prog.isComplete ? 'var(--am-good)' : cat?.color || 'var(--am-action)';
 
             return (
-              <div key={goal.id} className="rounded-3xl glass-card overflow-hidden transition-all">
+              <div key={goal.id} className="rounded-[30px] surface-card overflow-hidden">
                 {/* Goal Header */}
                 <div className="p-4 sm:p-5 flex items-center gap-3.5">
                   <button
@@ -533,7 +533,7 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                             return (
                               <div
                                 key={sprint.id}
-                                className="rounded-3xl border border-line bg-surface/65 backdrop-blur-md p-4 space-y-3"
+                                className="rounded-[24px] border border-line bg-surface p-4 sm:p-5 space-y-3.5"
                               >
                                 {/* Sprint Header */}
                                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
@@ -541,7 +541,7 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                                     <div className="flex items-center gap-2">
                                       <Zap
                                         className={`h-4 w-4 shrink-0 ${
-                                          sp.isComplete ? 'text-emerald-500' : 'text-accent'
+                                          sp.isComplete ? 'text-blue-600 dark:text-sky-400' : 'text-accent'
                                         }`}
                                       />
                                       <h3 className="text-sm font-bold text-ink truncate">{sprint.title}</h3>
@@ -552,12 +552,12 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                                       </p>
                                     )}
                                     <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                                      <div className="h-2 w-36 rounded-full bg-elevated overflow-hidden">
+                                      <div className="h-2.5 w-36 am-meter-track">
                                         <div
                                           className="h-full rounded-full transition-[width] duration-300"
                                           style={{
                                             width: `${sp.pct}%`,
-                                            backgroundColor: sp.isComplete ? '#10B981' : color,
+                                            backgroundColor: sp.isComplete ? 'var(--am-good)' : color,
                                           }}
                                         />
                                       </div>
@@ -637,18 +637,21 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                                   </div>
                                 </div>
 
-                                {/* Sprint Tasks */}
-                                <div className="space-y-2">
-                                  {visibleTasks.map((tk) => (
-                                    <TaskRow
-                                      key={tk.id}
-                                      task={tk}
-                                      accentColor={color}
-                                      onEdit={onEditTask}
-                                      showDueDate
-                                    />
-                                  ))}
-                                </div>
+                                {/* Sprint Tasks — flat hairline rows inside a single calm plane */}
+                                {visibleTasks.length > 0 && (
+                                  <div className="rounded-[20px] border border-line bg-canvas/35 overflow-hidden">
+                                    {visibleTasks.map((tk) => (
+                                      <TaskRow
+                                        key={tk.id}
+                                        flat
+                                        task={tk}
+                                        accentColor={color}
+                                        onEdit={onEditTask}
+                                        showDueDate
+                                      />
+                                    ))}
+                                  </div>
+                                )}
 
                                 {/* Expand / Collapse long lists */}
                                 {filteredSprintTasks.length > SPRINT_TASK_PREVIEW_LIMIT && (

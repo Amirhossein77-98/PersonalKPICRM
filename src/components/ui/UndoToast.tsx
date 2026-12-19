@@ -25,16 +25,16 @@ export const UndoToast: React.FC<UndoToastProps> = ({ undoState, onUndo, onDismi
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto max-w-md w-full sm:w-auto rounded-full glass-pill px-4 py-2 flex items-center gap-3"
+            transition={{ duration: 0.22, ease: [0.2, 0.85, 0.22, 1] }}
+            className="pointer-events-auto max-w-md w-full sm:w-auto rounded-full bg-ink text-canvas px-4 py-2 shadow-xl flex items-center gap-3"
           >
-            <span className="text-xs font-semibold text-ink truncate max-w-[220px]">
+            <span className="text-xs font-semibold truncate max-w-[220px]">
               {undoState.message}
             </span>
             <button
               type="button"
               onClick={() => void onUndo()}
-              className="min-h-[34px] px-3.5 rounded-full bg-accent text-on-accent text-xs font-bold inline-flex items-center gap-1.5 hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0"
+              className="am-press min-h-[34px] px-3.5 rounded-full bg-accent text-on-accent text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>{t.undo}</span>
@@ -43,7 +43,7 @@ export const UndoToast: React.FC<UndoToastProps> = ({ undoState, onUndo, onDismi
               type="button"
               onClick={onDismiss}
               aria-label={t.close}
-              className="h-7 w-7 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-elevated shrink-0"
+              className="am-press h-7 w-7 rounded-full inline-flex items-center justify-center opacity-75 hover:opacity-100 shrink-0"
             >
               <X className="h-3.5 w-3.5" />
             </button>

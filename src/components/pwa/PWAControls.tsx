@@ -13,7 +13,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'card' }> = ({
   if (isInstalled) {
     if (variant === 'card') {
       return (
-        <div className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+        <div className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-sky-400">
           <Check className="h-4 w-4" />
           <span>{t.installedBadge}</span>
         </div>

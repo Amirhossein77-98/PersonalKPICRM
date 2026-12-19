@@ -79,7 +79,7 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     const metaTheme = document.querySelectorAll('meta[name="theme-color"]');
-    metaTheme.forEach((m) => m.setAttribute('content', theme === 'dark' ? '#090E18' : '#F4F6FA'));
+    metaTheme.forEach((m) => m.setAttribute('content', theme === 'dark' ? '#081121' : '#f3f6fb'));
     try {
       localStorage.setItem('madar_theme', theme);
     } catch {

@@ -35,6 +35,7 @@ import { db } from '../../lib/firebase';
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_ICON_OPTIONS, getCategoryLabel } from '../../lib/i18n';
 import { PWAInstallButton } from '../pwa/PWAControls';
 import { triggerSwUpdateCheck } from '../pwa/UpdateAndChangelog';
+import { AMSwitch } from '../ui/AMSwitch';
 import { CategoryIcon } from '../ui/Primitives';
 
 interface AllowlistRow {
@@ -45,7 +46,7 @@ interface AllowlistRow {
 const EMAIL_RE = /^[^/\s]+@[^/\s]+\.[^/\s]+$/;
 
 interface SettingsViewProps {
-  onToggleTheme: () => void;
+  onToggleTheme: (triggerEl?: HTMLElement | null) => void;
   onSelectLang: (lang: 'fa' | 'en') => void;
   onOpenChangelog: () => void;
 }
@@ -189,23 +190,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">{t.navSettings}</h1>
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <h1 className="text-2xl sm:text-[1.9rem] font-extrabold tracking-tight text-ink">{t.navSettings}</h1>
 
       {/* Appearance & Language */}
-      <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-5">
-        <h2 className="text-base font-semibold text-ink">{t.appearance}</h2>
+      <section className="rounded-[28px] surface-card p-5 sm:p-6 space-y-5">
+        <h2 className="text-[17px] font-extrabold text-ink">{t.appearance}</h2>
 
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {theme === 'dark' ? <Moon className="h-4 w-4 text-accent" /> : <Sun className="h-4 w-4 text-accent" />}
             <span className="text-sm font-medium text-ink">{t.themeLabel}</span>
           </div>
-          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated/80 border border-line">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated border border-line">
             <button
               type="button"
-              onClick={() => { if (theme !== 'light') onToggleTheme(); }}
-              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all ${
+              onClick={(e) => { if (theme !== 'light') onToggleTheme(e.currentTarget); }}
+              className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold ${
                 theme === 'light' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -213,8 +214,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => { if (theme !== 'dark') onToggleTheme(); }}
-              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all ${
+              onClick={(e) => { if (theme !== 'dark') onToggleTheme(e.currentTarget); }}
+              className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold ${
                 theme === 'dark' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -228,11 +229,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Globe className="h-4 w-4 text-accent" />
             <span className="text-sm font-medium text-ink">{t.languageLabel}</span>
           </div>
-          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated/80 border border-line">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated border border-line">
             <button
               type="button"
               onClick={() => onSelectLang('fa')}
-              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+              className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap ${
                 lang === 'fa' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -241,7 +242,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => onSelectLang('en')}
-              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+              className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap ${
                 lang === 'en' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
               }`}
             >
@@ -250,31 +251,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line">
+        <div className="flex items-center justify-between gap-3 pt-4 border-t border-line">
           <div className="flex items-center gap-3">
             <Rows3 className="h-4 w-4 text-accent" />
             <span className="text-sm font-medium text-ink">{t.densityLabel}</span>
           </div>
-          <div className="flex items-center gap-1 p-1 rounded-full bg-elevated/80 border border-line">
-            <button
-              type="button"
-              onClick={() => setDensity('comfortable')}
-              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
-                density === 'comfortable' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
-              }`}
-            >
-              {t.densityComfortable}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDensity('compact')}
-              className={`min-h-[34px] px-4 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
-                density === 'compact' ? 'bg-accent text-on-accent shadow-xs' : 'text-ink-secondary hover:text-ink'
-              }`}
-            >
-              {t.densityCompact}
-            </button>
-          </div>
+          <AMSwitch
+            checked={density === 'compact'}
+            onChange={(isCompact) => setDensity(isCompact ? 'compact' : 'comfortable')}
+            label={density === 'compact' ? t.densityCompact : t.densityComfortable}
+          />
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line">
@@ -530,7 +516,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             }}
             className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full border border-line bg-surface/75 text-sm font-medium text-ink hover:bg-elevated transition-colors"
           >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <FileSpreadsheet className="h-4 w-4 text-blue-600 dark:text-sky-400" />
             <span>{t.exportCsv}</span>
           </button>
         </div>
@@ -585,7 +571,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <button
           type="button"
           onClick={() => void signOut()}
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 rounded-full border border-rose-500/30 text-rose-600 dark:text-rose-400 text-sm font-medium hover:bg-rose-500/10 transition-colors whitespace-nowrap shrink-0"
+          className="am-press min-h-[46px] inline-flex items-center justify-center gap-2 px-6 rounded-full border border-[var(--am-error)]/35 text-[var(--am-error)] text-sm font-bold hover:bg-[var(--am-error)]/10 whitespace-nowrap shrink-0"
         >
           <LogOut className="h-4 w-4" />
           <span>{t.signOut}</span>

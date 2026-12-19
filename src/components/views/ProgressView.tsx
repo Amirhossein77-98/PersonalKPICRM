@@ -44,11 +44,11 @@ const BadgeIcon: React.FC<{ icon: BadgeStatus['icon']; className?: string }> = (
 };
 
 function heatLevelClass(xp: number): string {
-  if (xp <= 0) return 'bg-elevated/85 border-line/50';
-  if (xp < 30) return 'bg-cyan-500/28 border-cyan-500/35';
-  if (xp < 60) return 'bg-cyan-500/52 border-cyan-500/55';
-  if (xp < 100) return 'bg-emerald-500/70 border-emerald-500/75';
-  return 'bg-emerald-500 border-emerald-400';
+  if (xp <= 0) return 'bg-elevated border-line/70';
+  if (xp < 30) return 'bg-[#1d4ed8]/20 dark:bg-[#7cc4ff]/20 border-[#1d4ed8]/28 dark:border-[#7cc4ff]/30';
+  if (xp < 60) return 'bg-[#1d4ed8]/46 dark:bg-[#7cc4ff]/44 border-[#1d4ed8]/52 dark:border-[#7cc4ff]/50';
+  if (xp < 100) return 'bg-[#1d4ed8]/74 dark:bg-[#7cc4ff]/72 border-[#1d4ed8]/80 dark:border-[#7cc4ff]/78';
+  return 'bg-[#1d4ed8] dark:bg-[#7cc4ff] border-[#1e40af] dark:border-[#a3d6ff]';
 }
 
 export const ProgressView: React.FC = () => {
@@ -104,70 +104,71 @@ export const ProgressView: React.FC = () => {
     <div className="space-y-5">
       <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">{t.navProgress}</h1>
 
-      {/* Level & XP Hero + Analytical KPI Strip */}
-      <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-5">
-        <div className="flex items-center gap-4">
-          <div className="h-16 w-16 rounded-full bg-gradient-to-br from-cyan-500/25 to-emerald-400/25 border-2 border-accent/55 flex flex-col items-center justify-center shrink-0">
-            <span className="text-[9px] font-bold text-accent uppercase">{t.levelLabel}</span>
-            <span className="text-2xl font-extrabold text-ink leading-none tabular-nums">
+      {/* AMDesignPro Botanical Orbit Level Hero */}
+      <section className="am-orbit-hero rounded-[32px] p-6 sm:p-7 space-y-5">
+        <div className="flex items-center gap-4 sm:gap-5">
+          <div className="h-[72px] w-[72px] rounded-full am-orbit-glass flex flex-col items-center justify-center shrink-0">
+            <span className="text-[10px] font-semibold text-white/75">{t.levelLabel}</span>
+            <span className="text-3xl font-extrabold text-white leading-none tabular-nums">
               {formatNumberLocale(stats.level.level, lang, 0)}
             </span>
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-lg font-bold text-ink tabular-nums">
+            <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">
               {formatNumberLocale(stats.totalXp, lang, 0)} {t.xpLabel}
             </div>
-            <div className="mt-2 h-3 w-full rounded-full bg-elevated overflow-hidden">
+            <div className="mt-2.5 h-3 w-full rounded-full bg-white/16 overflow-hidden">
               <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400"
+                className="h-full rounded-full"
+                style={{ background: 'linear-gradient(90deg, #fd9966, #7cc4ff)' }}
                 initial={{ width: 0 }}
                 animate={{ width: `${stats.level.progressPct}%` }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: 0.46, ease: [0.2, 0.85, 0.22, 1] }}
               />
             </div>
-            <div className="mt-1 text-xs text-ink-muted tabular-nums">
+            <div className="mt-1.5 text-xs text-white/75 tabular-nums">
               {formatNumberLocale(stats.level.currentLevelXp, lang, 0)} /{' '}
               {formatNumberLocale(stats.level.nextLevelXp, lang, 0)} XP
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-4 border-t border-line">
-          <div className="rounded-2xl bg-elevated/65 p-3">
-            <div className="text-[11px] text-ink-muted">{t.statsTasksDone}</div>
-            <div className="mt-1 text-lg font-extrabold tabular-nums text-cyan-600 dark:text-cyan-400">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-4 border-t border-white/15">
+          <div className="rounded-[20px] am-orbit-glass p-3.5">
+            <div className="text-[11px] text-white/75">{t.statsTasksDone}</div>
+            <div className="mt-1 text-xl font-extrabold tabular-nums text-white">
               {formatNumberLocale(stats.completedTasks, lang, 0)}
             </div>
           </div>
-          <div className="rounded-2xl bg-elevated/65 p-3">
-            <div className="text-[11px] text-ink-muted">{t.statsSprintsDone}</div>
-            <div className="mt-1 text-lg font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
+          <div className="rounded-[20px] am-orbit-glass p-3.5">
+            <div className="text-[11px] text-white/75">{t.statsSprintsDone}</div>
+            <div className="mt-1 text-xl font-extrabold tabular-nums text-[#7cc4ff]">
               {formatNumberLocale(stats.completedSprints, lang, 0)}
             </div>
           </div>
-          <div className="rounded-2xl bg-elevated/65 p-3">
-            <div className="text-[11px] text-ink-muted">{t.statsGoalsDone}</div>
-            <div className="mt-1 text-lg font-extrabold tabular-nums text-amber-600 dark:text-amber-400">
+          <div className="rounded-[20px] am-orbit-glass p-3.5">
+            <div className="text-[11px] text-white/75">{t.statsGoalsDone}</div>
+            <div className="mt-1 text-xl font-extrabold tabular-nums text-[#ffd2a8]">
               {formatNumberLocale(stats.completedGoals, lang, 0)}
             </div>
           </div>
-          <div className="rounded-2xl bg-elevated/65 p-3">
-            <div className="text-[11px] text-ink-muted">{t.statsStreak}</div>
-            <div className="mt-1 text-lg font-extrabold tabular-nums text-orange-600 dark:text-orange-400">
+          <div className="rounded-[20px] am-orbit-glass p-3.5">
+            <div className="text-[11px] text-white/75">{t.statsStreak}</div>
+            <div className="mt-1 text-xl font-extrabold tabular-nums text-[#ffb98a]">
               {formatNumberLocale(stats.streak, lang, 0)} {t.days}
             </div>
           </div>
-          <div className="rounded-2xl bg-elevated/65 p-3">
-            <div className="text-[11px] text-ink-muted">{t.onTimeRateLabel}</div>
-            <div className="mt-1 text-lg font-extrabold tabular-nums text-ink">
+          <div className="rounded-[20px] am-orbit-glass p-3.5">
+            <div className="text-[11px] text-white/75">{t.onTimeRateLabel}</div>
+            <div className="mt-1 text-xl font-extrabold tabular-nums text-white">
               {formatNumberLocale(stats.onTimeRate, lang, 0)}%
             </div>
           </div>
-          <div className="rounded-2xl bg-elevated/65 p-3">
-            <div className="text-[11px] text-ink-muted">{t.vsLastWeekLabel}</div>
+          <div className="rounded-[20px] am-orbit-glass p-3.5">
+            <div className="text-[11px] text-white/75">{t.vsLastWeekLabel}</div>
             <div
-              className={`mt-1 text-lg font-extrabold tabular-nums inline-flex items-center gap-1 ${
-                weekDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+              className={`mt-1 text-xl font-extrabold tabular-nums inline-flex items-center gap-1 ${
+                weekDelta >= 0 ? 'text-[#7cc4ff]' : 'text-[#ffada8]'
               }`}
             >
               {weekDelta >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
@@ -181,16 +182,16 @@ export const ProgressView: React.FC = () => {
       </section>
 
       {/* 12-Week Activity Heatmap */}
-      <section className="rounded-3xl glass-card p-5 sm:p-6 space-y-4">
+      <section className="rounded-[28px] surface-card p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-ink">{t.heatmapTitle}</h2>
+          <h2 className="text-[17px] font-extrabold text-ink">{t.heatmapTitle}</h2>
           <div className="flex items-center gap-1.5 text-[11px] text-ink-muted">
             <span>{t.heatmapLess}</span>
-            <span className="h-3 w-3 rounded-[4px] border bg-elevated/85 border-line/50" />
-            <span className="h-3 w-3 rounded-[4px] border bg-cyan-500/28 border-cyan-500/35" />
-            <span className="h-3 w-3 rounded-[4px] border bg-cyan-500/52 border-cyan-500/55" />
-            <span className="h-3 w-3 rounded-[4px] border bg-emerald-500/70 border-emerald-500/75" />
-            <span className="h-3 w-3 rounded-[4px] border bg-emerald-500 border-emerald-400" />
+            <span className="h-3 w-3 rounded-[4px] border bg-elevated border-line/70" />
+            <span className="h-3 w-3 rounded-[4px] border bg-[#1d4ed8]/20 dark:bg-[#7cc4ff]/20 border-[#1d4ed8]/28 dark:border-[#7cc4ff]/30" />
+            <span className="h-3 w-3 rounded-[4px] border bg-[#1d4ed8]/46 dark:bg-[#7cc4ff]/44 border-[#1d4ed8]/52 dark:border-[#7cc4ff]/50" />
+            <span className="h-3 w-3 rounded-[4px] border bg-[#1d4ed8]/74 dark:bg-[#7cc4ff]/72 border-[#1d4ed8]/80 dark:border-[#7cc4ff]/78" />
+            <span className="h-3 w-3 rounded-[4px] border bg-[#1d4ed8] dark:bg-[#7cc4ff] border-[#1e40af] dark:border-[#a3d6ff]" />
             <span>{t.heatmapMore}</span>
           </div>
         </div>
@@ -278,18 +279,18 @@ export const ProgressView: React.FC = () => {
                 width={32}
               />
               <Tooltip
-                cursor={{ fill: 'rgba(148, 163, 184, 0.14)' }}
+                cursor={{ fill: 'rgba(59, 130, 246, 0.14)' }}
                 contentStyle={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-strong)',
-                  borderRadius: '14px',
+                  backgroundColor: 'var(--am-paper)',
+                  borderColor: 'var(--am-hair)',
+                  borderRadius: '18px',
                   fontSize: '12px',
-                  color: 'var(--text-primary)',
+                  color: 'var(--am-ink)',
                 }}
-                labelStyle={{ color: 'var(--text-secondary)', fontWeight: 600 }}
-                itemStyle={{ color: 'var(--accent-main)', fontWeight: 700 }}
+                labelStyle={{ color: 'var(--am-muted)', fontWeight: 600 }}
+                itemStyle={{ color: 'var(--am-action)', fontWeight: 700 }}
               />
-              <Bar dataKey="xp" name="XP" fill="var(--accent-main)" radius={[8, 8, 3, 3]} />
+              <Bar dataKey="xp" name="XP" fill="var(--am-action)" radius={[9, 9, 3, 3]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -385,7 +386,7 @@ export const ProgressView: React.FC = () => {
               {stats.recentCompleted.map((tk) => (
                 <div key={tk.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-accent shrink-0" />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-ink truncate">{tk.title}</div>
                       <div className="text-[11px] text-ink-muted tabular-nums">

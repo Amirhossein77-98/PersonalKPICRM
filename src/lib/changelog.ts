@@ -1,4 +1,4 @@
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '4.2.0';
 export const SEEN_VERSION_KEY = 'madar_seen_version';
 
 export interface ChangelogEntry {
@@ -12,6 +12,59 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '4.2.0',
+    dateFa: '۲۸ آذر ۱۴۰۵',
+    dateEn: 'Dec 19, 2026',
+    titleFa: 'پالت رنگی آبی کبالت و آسمانی',
+    titleEn: 'Royal Cobalt & Sky Blue Palette',
+    itemsFa: [
+      'جایگزینی کامل تم سبز با پالت آبی کبالت، یاقوتی و آسمانی در هر دو حالت روشن و تیره با ترکیب آرام هلویی.',
+      'به‌روزرسانی لوگوی مداری، کارت‌های قهرمان، تقویم حرارتی، تصویرسازی پیشرفت و انیمیشن موجیِ تغییر تم با رنگ‌های آبی.',
+    ],
+    itemsEn: [
+      'Replaced the botanical green palette with crisp royal cobalt, sapphire, and luminous sky blue across light and dark modes, paired with warm peach.',
+      'Updated the orbital brand mark, Liquid Orbit hero cards, heatmap ramp, progress artwork, and wave reveal glow to match the blue palette.',
+    ],
+  },
+  {
+    version: '4.1.0',
+    dateFa: '۲۸ آذر ۱۴۰۵',
+    dateEn: 'Dec 19, 2026',
+    titleFa: 'ارتقای کامل بر اساس قوانین اصلی AMDesignPro',
+    titleEn: 'Full Alignment with AMDesignPro Skill Rules',
+    itemsFa: [
+      'تغییر تم با انیمیشن موج ارگانیک ۹۶ رأسی (revealTheme) که مستقیم از دکمه ماه/خورشید گسترش می‌یابد.',
+      'افزودن بازه زمانی امروز / هفته / ماه با نشانگر لغزنده و خط زیرین ثابت، همراه با تصویرسازی گیاهی پیشرفت (بذر تا شکوفه).',
+      'تبدیل لیست تسک‌ها به پنل‌های یکپارچه با خطوط جداکننده ظریف (حذف کارت درون کارت) و چک‌باکس مربعی‌گرد با انیمیشن رسم تیک.',
+      'افزودن سوئیچ دو‌تکه دنباله‌دار (am-switch) در تنظیمات و بافت شیشه مات ریز (Subpixel Grain) مطابق فایل اصلی frost.css.',
+    ],
+    itemsEn: [
+      'Organic 96-vertex wave theme reveal (revealTheme) expanding directly from the moon/sun button.',
+      'Added Today / Week / Month scope control with gliding backing and persistent underline, paired with botanical growth artwork (seed to bloom).',
+      'Flattened task lists into single-plane hairline panels (eliminating nested floating cards) with rounded-square checkboxes and stroke-draw animation.',
+      'Introduced the authentic two-part droplet-tail am-switch in Settings and subpixel 72px frosted grain per frost.css.',
+    ],
+  },
+  {
+    version: '4.0.0',
+    dateFa: '۲۸ آذر ۱۴۰۵',
+    dateEn: 'Dec 19, 2026',
+    titleFa: 'بازطراحی کامل بر اساس زبان طراحی AMDesignPro',
+    titleEn: 'Complete Redesign with AMDesignPro Design System',
+    itemsFa: [
+      'پالت رنگی تازه و آرام عاجی‌ملایم و سبزِ گیاهی (Botanical Teal) همراه با تاکید هلویی/تراکوتا در دو حالت روشن و تیره با کنتراست بالا.',
+      'لوگوی مداری جدید، نوار بالایی شناور با منوی کپسولی روان و داک موبایل شیشه‌ای با بافت لطیف (Tactile Frosted Grain).',
+      'کارت قهرمان «مدار مایع» (Liquid Orbit Hero) در تب امروز و پیشرفت، همراه با فیلترهای شیشه‌ای و حلقه پیشرفت درشت.',
+      'بازآرایی کارت‌ها با گوشه‌های گردتر، خطوط جداکننده ظریف، تقویم حرارتی هم‌رنگ برند و حس لمسی دقیق در دکمه‌ها و انیمیشن‌ها.',
+    ],
+    itemsEn: [
+      'Fresh warm ivory-sage & deep botanical teal palette with terracotta/peach accents across both light and dark modes.',
+      'New tilted orbital brand mark, airy single-row frosted top bar with gliding pill nav, and tactile grain mobile bottom dock.',
+      'Signature Liquid Orbit Hero banner on Today and Progress views with frosted filter controls and bold progress rings.',
+      'Refined rounded paper cards, hairline list dividers, brand-matched heatmap ramp, and crisp tactile press/focus feedback.',
+    ],
+  },
   {
     version: '3.0.0',
     dateFa: '۲۷ آذر ۱۴۰۵',

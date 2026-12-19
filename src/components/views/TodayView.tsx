@@ -235,7 +235,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
               <div>
                 <div className="text-xs text-ink-muted">{t.ahead}</div>
-                <div className="mt-1 text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                <div className="mt-1 text-xl font-bold tabular-nums text-blue-600 dark:text-sky-400">
                   {formatNumberLocale(overallSummary.aheadCount, lang, 0)}
                 </div>
               </div>
@@ -275,7 +275,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           aria-label={done ? t.doneToday : t.markDone}
                           className={`min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center transition-all shrink-0 active:scale-95 ${
                             done
-                              ? 'bg-emerald-500 text-white shadow-sm'
+                              ? 'bg-blue-600 text-white shadow-sm'
                               : 'border border-line bg-elevated/60 text-ink-muted hover:border-accent hover:text-accent'
                           }`}
                         >

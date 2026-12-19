@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Compass, Globe, Moon, Smartphone, Sun, TrendingUp } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { usePreferences } from '../../hooks/usePreferences';
+import { revealTheme } from '../../lib/amMotion';
 import { toLocalDigits } from '../../lib/calendar';
 import { APP_VERSION } from '../../lib/changelog';
 import { PWAInstallButton } from '../pwa/PWAControls';
@@ -18,11 +19,11 @@ export const SignInView: React.FC = () => {
   return (
     <div dir={dir} className="min-h-dvh flex flex-col">
       {/* Clean Top Bar */}
-      <header className="h-[58px] px-5 sm:px-8 flex items-center justify-between gap-4 border-b border-line glass-chrome">
+      <header className="h-[68px] px-5 sm:px-8 flex items-center justify-between gap-4 glass-chrome">
         <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-          <BrandMark size={26} />
-          <span className="text-lg font-bold tracking-tight text-ink">{t.brand}</span>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-accent-soft text-accent tabular-nums">
+          <BrandMark size={34} />
+          <span className="text-[22px] font-black tracking-tight text-ink">{t.brand}</span>
+          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent-soft text-accent tabular-nums">
             v{toLocalDigits(APP_VERSION, lang)}
           </span>
         </div>
@@ -38,8 +39,15 @@ export const SignInView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={toggleTheme}
-            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full border border-line bg-surface/60 text-ink-secondary hover:bg-elevated transition-colors"
+            aria-pressed={theme === 'dark'}
+            onClick={(e) => {
+              const nextDark = theme !== 'dark';
+              revealTheme(e.currentTarget, () => {
+                document.documentElement.classList.toggle('dark', nextDark);
+                toggleTheme();
+              }, nextDark);
+            }}
+            className="am-press min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full border border-line bg-surface/60 text-ink-secondary hover:bg-elevated"
             aria-label={t.themeLabel}
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -68,7 +76,7 @@ export const SignInView: React.FC = () => {
                 type="button"
                 onClick={() => void signInWithGoogle()}
                 disabled={signingIn}
-                className="min-h-[50px] px-7 rounded-full bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2.5 shadow-md whitespace-nowrap"
+                className="am-press min-h-[52px] px-8 rounded-full bg-accent text-on-accent text-sm font-bold hover:bg-accent-hover disabled:opacity-60 inline-flex items-center justify-center gap-2.5 shadow-md whitespace-nowrap"
               >
                 <svg className="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -109,8 +117,8 @@ export const SignInView: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6 relative rounded-3xl overflow-hidden surface-card min-h-[260px] lg:min-h-[460px]"
+            transition={{ duration: 0.45, ease: [0.2, 0.85, 0.22, 1] }}
+            className="lg:col-span-6 relative rounded-[32px] overflow-hidden am-orbit-hero min-h-[260px] lg:min-h-[460px]"
           >
             {!imgFailed ? (
               <img
@@ -118,17 +126,17 @@ export const SignInView: React.FC = () => {
                 alt={t.brand}
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover opacity-85 mix-blend-luminosity hover:opacity-100 hover:mix-blend-normal transition-all duration-500"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-cyan-900/30 via-slate-900/20 to-sky-500/20 flex items-center justify-center">
-                <BrandMark size={72} />
+              <div className="w-full h-full flex items-center justify-center">
+                <BrandMark size={96} />
               </div>
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-slate-950/15 to-transparent" />
-            <div className="absolute bottom-5 inset-x-5 text-white">
-              <div className="text-xs font-medium opacity-85">{t.brand}</div>
-              <div className="mt-0.5 text-lg font-semibold">{t.brandSub}</div>
+            <div className="absolute inset-0 bg-gradient-to-t from-[#08152e]/90 via-[#0e254f]/25 to-transparent" />
+            <div className="absolute bottom-6 inset-x-6 text-white">
+              <div className="text-xs font-semibold text-[#ffd2a8]">{t.brand}</div>
+              <div className="mt-1 text-xl font-extrabold">{t.brandSub}</div>
             </div>
           </motion.div>
         </div>

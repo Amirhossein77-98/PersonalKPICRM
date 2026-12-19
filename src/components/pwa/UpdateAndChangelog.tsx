@@ -221,11 +221,11 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ forceOpen = fals
             role="dialog"
             aria-modal="true"
             aria-label={t.changelogTitle}
-            className="relative z-10 w-full max-w-md rounded-3xl glass-card p-6 shadow-2xl space-y-5 max-h-[85dvh] flex flex-col"
+            className="relative z-10 w-full max-w-md rounded-[32px] surface-card p-6 shadow-2xl space-y-5 max-h-[85dvh] flex flex-col"
           >
             <div className="flex items-start justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-2xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                <div className="h-12 w-12 rounded-[18px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <div>

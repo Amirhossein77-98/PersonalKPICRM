@@ -502,9 +502,9 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                         >
                           <div
                             className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
-                            style={{ backgroundColor: `${cat?.color || '#059669'}18` }}
+                            style={{ backgroundColor: `${cat?.color || '#0284C7'}18` }}
                           >
-                            <CategoryIcon name={cat?.icon || 'Target'} color={cat?.color || '#059669'} className="h-5 w-5" />
+                            <CategoryIcon name={cat?.icon || 'Target'} color={cat?.color || '#0284C7'} className="h-5 w-5" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-semibold text-ink truncate">{target.title}</div>

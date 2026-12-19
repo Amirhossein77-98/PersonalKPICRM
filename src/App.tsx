@@ -16,6 +16,7 @@ import { AuthProvider, useAuth } from './hooks/useAuth';
 import { GoalTreeProvider, useGoalTree } from './hooks/useGoalTree';
 import { PreferencesProvider, usePreferences } from './hooks/usePreferences';
 import { useWorkspace, WorkspaceProvider } from './hooks/useWorkspace';
+import { revealTheme } from './lib/amMotion';
 import type { AppTab } from './lib/types';
 
 interface MadarWorkspaceProps {
@@ -32,9 +33,12 @@ const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
   const [focusGoalId, setFocusGoalId] = useState<string | undefined>(undefined);
   const [sheetMode, setSheetMode] = useState<SimpleSheetMode>(null);
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = (triggerEl?: HTMLElement | null) => {
     const next = theme === 'dark' ? 'light' : 'dark';
-    toggleTheme();
+    revealTheme(triggerEl, () => {
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      toggleTheme();
+    }, next === 'dark');
     if (user) void savePreferencesRemote({ theme: next });
   };
 

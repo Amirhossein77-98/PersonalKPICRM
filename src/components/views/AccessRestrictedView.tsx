@@ -24,10 +24,10 @@ export const AccessRestrictedView: React.FC = () => {
         initial={{ opacity: 0, y: 12, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md rounded-3xl glass-card p-7 text-center space-y-5"
+        className="w-full max-w-md rounded-[32px] surface-card p-8 text-center space-y-5"
       >
-        <div className="mx-auto h-14 w-14 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-          <ShieldAlert className="h-7 w-7" />
+        <div className="mx-auto h-16 w-16 rounded-[22px] bg-[var(--am-peach)] text-[#8c3d0d] dark:text-[#ffd8bf] flex items-center justify-center">
+          <ShieldAlert className="h-8 w-8" />
         </div>
 
         <div>

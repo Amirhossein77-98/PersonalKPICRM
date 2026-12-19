@@ -6,14 +6,14 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'career', ownerId: 'system', nameFa: 'شغلی', nameEn: 'Career', color: '#2563EB', icon: 'Briefcase', sortOrder: 3, isDefault: true },
   { id: 'work', ownerId: 'system', nameFa: 'کاری', nameEn: 'Work', color: '#7C3AED', icon: 'Layers', sortOrder: 4, isDefault: true },
   { id: 'study', ownerId: 'system', nameFa: 'درسی', nameEn: 'Study', color: '#D97706', icon: 'GraduationCap', sortOrder: 5, isDefault: true },
-  { id: 'personal', ownerId: 'system', nameFa: 'شخصی', nameEn: 'Personal', color: '#059669', icon: 'HeartPulse', sortOrder: 6, isDefault: true },
+  { id: 'personal', ownerId: 'system', nameFa: 'شخصی', nameEn: 'Personal', color: '#0284C7', icon: 'HeartPulse', sortOrder: 6, isDefault: true },
   { id: 'relationships', ownerId: 'system', nameFa: 'روابط', nameEn: 'Relationships', color: '#DB2777', icon: 'Users', sortOrder: 7, isDefault: true },
 ];
 
 export const CATEGORY_COLOR_SWATCHES = [
-  '#0E7490', '#2563EB', '#7C3AED', '#059669',
-  '#D97706', '#E11D48', '#DB2777', '#4F46E5',
-  '#0891B2', '#65A30D', '#EA580C', '#475569',
+  '#1D4ED8', '#2563EB', '#0284C7', '#4F46E5',
+  '#7C3AED', '#0E7490', '#D97706', '#E11D48',
+  '#DB2777', '#EA580C', '#6366F1', '#475569',
 ];
 
 export const CATEGORY_ICON_OPTIONS = [

@@ -41,28 +41,26 @@ export const CategoryIcon: React.FC<{ name: string; className?: string; color?: 
   }
 };
 
-export const BrandMark: React.FC<{ size?: number }> = ({ size = 28 }) => (
-  <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-    <circle
-      cx="32"
-      cy="32"
-      r="25"
-      stroke="currentColor"
-      strokeWidth="4"
-      strokeDasharray="88 38"
-      strokeLinecap="round"
-      className="text-accent opacity-80"
-      transform="rotate(-110 32 32)"
-    />
-    <circle
-      cx="32"
-      cy="32"
-      r="16"
-      stroke="currentColor"
-      strokeWidth="3.5"
-      className="text-accent"
-    />
-    <path d="M27 32L40 25L33 38L31.5 32.5L27 32Z" fill="currentColor" className="text-accent" />
+export const BrandMark: React.FC<{ size?: number }> = ({ size = 34 }) => (
+  <svg width={size} height={size} viewBox="0 0 44 44" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="madar-orb-grad" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#60a5fa" />
+        <stop offset="1" stopColor="#1e3a8a" />
+      </linearGradient>
+    </defs>
+    <g transform="rotate(36 22 22)">
+      <ellipse
+        cx="22"
+        cy="22"
+        rx="12"
+        ry="18.5"
+        fill="none"
+        stroke="url(#madar-orb-grad)"
+        strokeWidth="6.5"
+      />
+      <circle cx="22" cy="4.5" r="5" fill="#fd9966" />
+    </g>
   </svg>
 );
 
@@ -71,8 +69,16 @@ export const ProgressRing: React.FC<{
   size?: number;
   strokeWidth?: number;
   color?: string;
+  trackColor?: string;
   children?: React.ReactNode;
-}> = ({ value, size = 64, strokeWidth = 6, color = 'var(--accent-main)', children }) => {
+}> = ({
+  value,
+  size = 64,
+  strokeWidth = 7,
+  color = 'var(--am-action)',
+  trackColor = 'var(--am-soft)',
+  children,
+}) => {
   const clamped = Math.max(0, Math.min(100, value));
   const r = (size - strokeWidth) / 2;
   const circ = 2 * Math.PI * r;
@@ -89,7 +95,7 @@ export const ProgressRing: React.FC<{
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="var(--border-subtle)"
+          stroke={trackColor}
           strokeWidth={strokeWidth}
         />
         <motion.circle
@@ -103,7 +109,7 @@ export const ProgressRing: React.FC<{
           strokeDasharray={circ}
           initial={{ strokeDashoffset: circ }}
           animate={{ strokeDashoffset: dashOffset }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.46, ease: [0.2, 0.85, 0.22, 1] }}
         />
       </svg>
       {children && <div className="absolute inset-0 flex items-center justify-center">{children}</div>}
@@ -117,7 +123,7 @@ export const PacingLabel: React.FC<{
 }> = ({ status, label }) => {
   const colorClass =
     status === 'ahead' || status === 'completed'
-      ? 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-blue-600 dark:text-sky-400'
       : status === 'ontrack'
         ? 'text-sky-600 dark:text-sky-400'
         : status === 'attention'
@@ -221,23 +227,23 @@ export const ConfirmDialog: React.FC<{
           initial={{ scale: 0.96, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.96, opacity: 0 }}
-          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 w-full max-w-sm rounded-2xl surface-card p-6 shadow-xl"
+          transition={{ duration: 0.18, ease: [0.2, 0.85, 0.22, 1] }}
+          className="relative z-10 w-full max-w-sm rounded-[32px] surface-card p-6 shadow-xl"
         >
-          <h3 className="text-base font-semibold text-ink">{title}</h3>
+          <h3 className="text-base font-bold text-ink">{title}</h3>
           <p className="mt-2 text-sm text-ink-secondary leading-relaxed">{description}</p>
           <div className="mt-5 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onCancel}
-              className="min-h-[40px] px-4 py-2 rounded-xl text-sm font-medium text-ink-secondary hover:bg-elevated transition-colors"
+              className="am-press min-h-[42px] px-5 rounded-full text-sm font-semibold text-ink-secondary hover:bg-elevated"
             >
               {cancelLabel}
             </button>
             <button
               type="button"
               onClick={onConfirm}
-              className="min-h-[40px] px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 transition-colors"
+              className="am-press min-h-[42px] px-5 rounded-full text-sm font-bold bg-[#a02923] text-white hover:opacity-92"
             >
               {confirmLabel}
             </button>
@@ -280,12 +286,12 @@ export const ToastStack: React.FC<{
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -10, opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className={`pointer-events-auto self-center md:self-end rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg border transition-colors ${
+          className={`pointer-events-auto self-center md:self-end rounded-full px-5 py-2.5 text-sm font-semibold shadow-lg border transition-colors ${
             toast.tone === 'error'
-              ? 'bg-rose-600 text-white border-rose-500'
+              ? 'bg-[#a02923] text-white border-[#a02923]'
               : toast.tone === 'info'
-                ? 'bg-surface text-ink border-line'
-                : 'bg-emerald-600 text-white border-emerald-500'
+                ? 'bg-ink text-canvas border-ink'
+                : 'bg-[#1d4ed8] text-white border-[#1d4ed8]'
           }`}
         >
           {toast.text}
@@ -304,11 +310,11 @@ export const EmptyState: React.FC<{
   onSecondary?: () => void;
   lang?: Language;
 }> = ({ title, description, primaryLabel, onPrimary, secondaryLabel, onSecondary }) => (
-  <div className="rounded-3xl surface-card p-8 text-center flex flex-col items-center">
-    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-      <BrandMark size={30} />
+  <div className="rounded-[32px] surface-card p-8 sm:p-10 text-center flex flex-col items-center">
+    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-[22px] bg-accent-soft">
+      <BrandMark size={38} />
     </div>
-    <h3 className="text-lg font-semibold text-ink">{title}</h3>
+    <h3 className="text-lg font-extrabold text-ink">{title}</h3>
     <p className="mt-2 max-w-md text-sm text-ink-secondary leading-relaxed">{description}</p>
     {(primaryLabel || secondaryLabel) && (
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -316,7 +322,7 @@ export const EmptyState: React.FC<{
           <button
             type="button"
             onClick={onPrimary}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-on-accent text-sm font-semibold hover:bg-accent-hover transition-colors whitespace-nowrap"
+            className="am-press min-h-[46px] px-6 rounded-full bg-accent text-on-accent text-sm font-bold hover:bg-accent-hover shadow-sm whitespace-nowrap"
           >
             {primaryLabel}
           </button>
@@ -325,7 +331,7 @@ export const EmptyState: React.FC<{
           <button
             type="button"
             onClick={onSecondary}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-line bg-surface text-ink text-sm font-medium hover:bg-elevated transition-colors whitespace-nowrap"
+            className="am-press min-h-[46px] px-6 rounded-full border border-line bg-elevated/60 text-ink text-sm font-semibold hover:bg-elevated whitespace-nowrap"
           >
             {secondaryLabel}
           </button>

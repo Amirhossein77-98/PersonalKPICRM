@@ -97,3 +97,36 @@ export function revealTheme(
     })
     .catch(() => undefined);
 }
+
+/** Shared AMDesignPro tactile spring physics presets */
+export const SPRING_SNAPPY = {
+  type: 'spring' as const,
+  stiffness: 460,
+  damping: 30,
+  mass: 0.72,
+};
+
+export const SPRING_BOUNCE = {
+  type: 'spring' as const,
+  stiffness: 520,
+  damping: 20,
+  mass: 0.65,
+};
+
+export const SPRING_SETTLE = {
+  duration: 0.28,
+  ease: [0.2, 0.85, 0.22, 1] as [number, number, number, number],
+};
+
+/** Subtle mobile haptic pulse; silently ignored when unsupported or reduced-motion */
+export function hapticTick(pattern: number | number[] = 12): void {
+  if (isReducedMotion()) return;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore blocked vibration calls
+  }
+}
+

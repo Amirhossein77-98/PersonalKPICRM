@@ -1,4 +1,4 @@
-export const APP_VERSION = '4.2.0';
+export const APP_VERSION = '4.3.0';
 export const SEEN_VERSION_KEY = 'madar_seen_version';
 
 export interface ChangelogEntry {
@@ -12,6 +12,23 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '4.3.0',
+    dateFa: '۲۸ آذر ۱۴۰۵',
+    dateEn: 'Dec 19, 2026',
+    titleFa: 'ارتقای تعامل، انیمیشن‌ها و میکروتعامل‌ها',
+    titleEn: 'Enhanced Motion, Tactile Feedback & Microinteractions',
+    itemsFa: [
+      'افکت موج، جرقه و امتیاز شناور +XP روی چک‌باکس تسک‌ها به‌همراه لرزش لمسی ظریف روی موبایل.',
+      'کارت قهرمان واکنش‌گر به حرکت نشانگر، شمارنده‌های متحرک (XP، سطح، زنجیره و درصد) و درخشش نرم نوارهای پیشرفت.',
+      'حرکت زندهٔ تصویرسازی پیشرفت با قابلیت کلیک، چرخش آیکون ماه و خورشید، فیلتر لغزندهٔ اهداف و افکت براق نشان‌های افتخار.',
+    ],
+    itemsEn: [
+      'Added expanding ripple rings, mini confetti sparks, floating +XP pop-ups, and subtle mobile haptics on task completion.',
+      'Introduced pointer-reactive Liquid Orbit spotlight cards, smooth rolling numbers, and traveling sheen across progress bars.',
+      'Animated living progress artwork (tap to bounce), morphing theme icon, gliding goal-filter pills, and glossy badge hover effects.',
+    ],
+  },
   {
     version: '4.2.0',
     dateFa: '۲۸ آذر ۱۴۰۵',

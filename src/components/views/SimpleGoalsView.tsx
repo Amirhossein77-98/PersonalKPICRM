@@ -404,7 +404,14 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
             const color = prog.isComplete ? 'var(--am-good)' : cat?.color || 'var(--am-action)';
 
             return (
-              <div key={goal.id} className="rounded-[30px] surface-card overflow-hidden">
+              <motion.div
+                key={goal.id}
+                layout="position"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, ease: [0.2, 0.85, 0.22, 1] }}
+                className="rounded-[30px] surface-card am-card-lift overflow-hidden"
+              >
                 {/* Goal Header */}
                 <div className="p-4 sm:p-5 flex items-center gap-3.5">
                   <button
@@ -553,10 +560,12 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                                     )}
                                     <div className="mt-2 flex flex-wrap items-center gap-2.5">
                                       <div className="h-2.5 w-36 am-meter-track">
-                                        <div
-                                          className="h-full rounded-full transition-[width] duration-300"
+                                        <motion.div
+                                          className="h-full rounded-full am-meter-fill"
+                                          initial={false}
+                                          animate={{ width: `${sp.pct}%` }}
+                                          transition={{ duration: 0.45, ease: [0.2, 0.85, 0.22, 1] }}
                                           style={{
-                                            width: `${sp.pct}%`,
                                             backgroundColor: sp.isComplete ? 'var(--am-good)' : color,
                                           }}
                                         />
@@ -711,7 +720,7 @@ export const SimpleGoalsView: React.FC<SimpleGoalsViewProps> = ({
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </div>
+              </motion.div>
             );
           })}
         </div>

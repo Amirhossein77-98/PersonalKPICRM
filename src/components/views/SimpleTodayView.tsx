@@ -16,10 +16,13 @@ import {
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
+import { hapticTick, SPRING_BOUNCE, SPRING_SNAPPY } from '../../lib/amMotion';
 import { addDays, formatDateDisplay, formatNumberLocale, todayDateKey } from '../../lib/calendar';
 import { getGoalTreeProgress } from '../../lib/gamification';
 import { getCategoryLabel } from '../../lib/i18n';
 import type { Goal, TaskItem } from '../../lib/types';
+import { AnimatedNumber } from '../ui/AnimatedNumber';
+import { InteractiveOrbitCard } from '../ui/InteractiveOrbitCard';
 import { OrbitBloom } from '../ui/OrbitBloom';
 import { CategoryIcon, EmptyState, SkeletonList } from '../ui/Primitives';
 import { TaskRow } from '../ui/TaskRow';
@@ -228,7 +231,10 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setScope(mode)}
+                  onClick={() => {
+                    hapticTick(6);
+                    setScope(mode);
+                  }}
                   className={`am-press relative min-h-[38px] px-5 rounded-full text-xs whitespace-nowrap ${
                     active ? 'font-extrabold text-accent' : 'font-semibold text-ink-secondary hover:text-ink'
                   }`}
@@ -237,7 +243,7 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
                     <motion.span
                       layoutId="todayScopeGlide"
                       className="absolute inset-0 rounded-full bg-surface border border-line shadow-xs"
-                      transition={{ duration: 0.24, ease: [0.2, 0.85, 0.22, 1] }}
+                      transition={SPRING_SNAPPY}
                     />
                   )}
                   <span
@@ -341,41 +347,63 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
         />
       ) : (
         <>
-          {/* AMDesignPro Liquid Orbit Hero: Answer + Interpretation + Botanical Bloom + Action */}
-          <section className="am-orbit-hero rounded-[32px] p-6 sm:p-8">
+          {/* Interactive AMDesignPro Liquid Orbit Hero with pointer-tracking spotlight */}
+          <InteractiveOrbitCard className="rounded-[32px] p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div className="space-y-3.5 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-white/80">
                   <span>{t.todayProgressLabel}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="tabular-nums text-[#a8f5de]">
-                    {formatNumberLocale(grouped.scopePct, lang, 0)}%
+                  <span className="text-[#a3d6ff]">
+                    <AnimatedNumber value={grouped.scopePct} lang={lang} />%
                   </span>
                 </div>
 
-                {/* Answer (Dominant Number) */}
+                {/* Answer (Rolling Dominant Number) */}
                 <div>
-                  <strong className="text-4xl sm:text-[2.75rem] font-extrabold tracking-tight leading-none tabular-nums text-white">
-                    {formatNumberLocale(grouped.doneInScope.length, lang, 0)} /{' '}
-                    {formatNumberLocale(grouped.scopeTotal, lang, 0)}
+                  <strong className="text-4xl sm:text-[2.75rem] font-extrabold tracking-tight leading-none tabular-nums text-white inline-flex items-baseline gap-1.5">
+                    <AnimatedNumber value={grouped.doneInScope.length} lang={lang} />
+                    <span className="text-white/55 font-semibold">/</span>
+                    <AnimatedNumber value={grouped.scopeTotal} lang={lang} />
                   </strong>
                   {/* Interpretation */}
-                  <p className="mt-2 text-sm font-medium text-white/82">{interpretationText}</p>
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={`${scope}-${grouped.remaining}-${grouped.scopeTotal}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18 }}
+                      className="mt-2 text-sm font-medium text-white/82"
+                    >
+                      {interpretationText}
+                    </motion.p>
+                  </AnimatePresence>
                 </div>
 
-                {/* Goal Filter Capsule Strip */}
+                {/* Goal Filter Capsule Strip with Gliding Active Highlight */}
                 {activeGoals.length > 1 && (
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 max-w-full">
                     <button
                       type="button"
-                      onClick={() => setGoalFilter('all')}
-                      className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
+                      onClick={() => {
+                        hapticTick(6);
+                        setGoalFilter('all');
+                      }}
+                      className={`relative min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
                         goalFilter === 'all'
-                          ? 'am-orbit-glass-active'
+                          ? 'text-[#0c2659]'
                           : 'am-orbit-glass text-white/90 hover:bg-white/20'
                       }`}
                     >
-                      {t.quickFilterGoalAll}
+                      {goalFilter === 'all' && (
+                        <motion.span
+                          layoutId="todayGoalFilterGlide"
+                          className="absolute inset-0 rounded-full am-orbit-glass-active"
+                          transition={SPRING_SNAPPY}
+                        />
+                      )}
+                      <span className="relative z-10">{t.quickFilterGoalAll}</span>
                     </button>
                     {activeGoals.map((g) => {
                       const active = goalFilter === g.id;
@@ -383,14 +411,24 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
                         <button
                           key={g.id}
                           type="button"
-                          onClick={() => setGoalFilter(g.id)}
-                          className={`am-press min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap shrink-0 max-w-[180px] truncate ${
+                          onClick={() => {
+                            hapticTick(6);
+                            setGoalFilter(g.id);
+                          }}
+                          className={`relative min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap shrink-0 max-w-[180px] truncate transition-colors ${
                             active
-                              ? 'am-orbit-glass-active'
+                              ? 'text-[#0c2659]'
                               : 'am-orbit-glass text-white/90 hover:bg-white/20'
                           }`}
                         >
-                          {g.title}
+                          {active && (
+                            <motion.span
+                              layoutId="todayGoalFilterGlide"
+                              className="absolute inset-0 rounded-full am-orbit-glass-active"
+                              transition={SPRING_SNAPPY}
+                            />
+                          )}
+                          <span className="relative z-10">{g.title}</span>
                         </button>
                       );
                     })}
@@ -400,27 +438,39 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
                 {/* Decisive Action Row */}
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   {activeGoals.length > 0 && activeSprintIds.size > 0 && (
-                    <button
+                    <motion.button
                       type="button"
-                      onClick={() => onNewTask(goalFilter !== 'all' ? goalFilter : undefined)}
-                      className="am-press am-orbit-glass-active min-h-[46px] px-6 rounded-full text-sm font-extrabold inline-flex items-center gap-2 whitespace-nowrap"
+                      whileHover={{ scale: 1.04, y: -1 }}
+                      whileTap={{ scale: 0.94 }}
+                      transition={SPRING_BOUNCE}
+                      onClick={() => {
+                        hapticTick(10);
+                        onNewTask(goalFilter !== 'all' ? goalFilter : undefined);
+                      }}
+                      className="am-cta-gleam am-orbit-glass-active min-h-[46px] px-6 rounded-full text-sm font-extrabold inline-flex items-center gap-2 whitespace-nowrap"
                     >
                       <Plus className="h-4 w-4" />
                       <span>{t.newTask}</span>
-                    </button>
+                    </motion.button>
                   )}
-                  <button
+                  <motion.button
                     type="button"
-                    onClick={onNewGoal}
-                    className="am-press am-orbit-glass min-h-[46px] px-5 rounded-full text-sm font-bold text-white inline-flex items-center gap-2 hover:bg-white/22 whitespace-nowrap"
+                    whileHover={{ scale: 1.04, y: -1 }}
+                    whileTap={{ scale: 0.94 }}
+                    transition={SPRING_BOUNCE}
+                    onClick={() => {
+                      hapticTick(8);
+                      onNewGoal();
+                    }}
+                    className="am-orbit-glass min-h-[46px] px-5 rounded-full text-sm font-bold text-white inline-flex items-center gap-2 hover:bg-white/22 whitespace-nowrap"
                   >
                     <Plus className="h-4 w-4" />
                     <span>{t.newGoal}</span>
-                  </button>
+                  </motion.button>
                 </div>
               </div>
 
-              {/* AMDesignPro Botanical Progress Artwork (seed -> seedling -> leaves -> bloom) */}
+              {/* Interactive Progress Artwork (seed -> seedling -> leaves -> bloom) */}
               <div className="hidden sm:flex items-center justify-center shrink-0">
                 <OrbitBloom
                   pct={grouped.scopeTotal > 0 ? grouped.scopePct : 0}
@@ -428,7 +478,7 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
                 />
               </div>
             </div>
-          </section>
+          </InteractiveOrbitCard>
 
           {/* Calm Single-Plane Bento Grid (Flat hairline lists inside paper planes!) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -630,33 +680,45 @@ export const SimpleTodayView: React.FC<SimpleTodayViewProps> = ({
 
             {/* Secondary Column: Quiet Tonal Summary Fields + Active Goals Ledger */}
             <aside className="lg:col-span-4 space-y-5 min-w-0 lg:sticky lg:top-[100px]">
-              {/* AMDesignPro Flat Tonal Pair (mint / peach — zero competing shadows) */}
+              {/* AMDesignPro Flat Tonal Pair with tactile hover lift & rolling numbers */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-[24px] p-4" style={{ backgroundColor: 'var(--am-mint)' }}>
+                <motion.div
+                  whileHover={{ y: -3, scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_BOUNCE}
+                  className="rounded-[24px] p-4 cursor-default"
+                  style={{ backgroundColor: 'var(--am-mint)' }}
+                >
                   <div className="text-xs font-semibold text-ink/75 inline-flex items-center gap-1">
                     <Trophy className="h-3.5 w-3.5 text-accent" />
                     <span>{t.levelLabel}</span>
                   </div>
-                  <div className="mt-1.5 text-2xl font-extrabold text-ink tabular-nums">
-                    {formatNumberLocale(stats.level.level, lang, 0)}
+                  <div className="mt-1.5 text-2xl font-extrabold text-ink">
+                    <AnimatedNumber value={stats.level.level} lang={lang} />
                   </div>
-                  <div className="mt-0.5 text-[11px] font-semibold text-ink/70 tabular-nums">
-                    {formatNumberLocale(stats.totalXp, lang, 0)} {t.xpLabel}
+                  <div className="mt-0.5 text-[11px] font-semibold text-ink/70">
+                    <AnimatedNumber value={stats.totalXp} lang={lang} /> {t.xpLabel}
                   </div>
-                </div>
+                </motion.div>
 
-                <div className="rounded-[24px] p-4" style={{ backgroundColor: 'var(--am-peach)' }}>
+                <motion.div
+                  whileHover={{ y: -3, scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_BOUNCE}
+                  className="rounded-[24px] p-4 cursor-default"
+                  style={{ backgroundColor: 'var(--am-peach)' }}
+                >
                   <div className="text-xs font-semibold text-ink/75 inline-flex items-center gap-1">
                     <Flame className="h-3.5 w-3.5 text-[var(--am-terracotta)]" />
                     <span>{t.statsStreak}</span>
                   </div>
-                  <div className="mt-1.5 text-2xl font-extrabold text-ink tabular-nums">
-                    {formatNumberLocale(stats.streak, lang, 0)}
+                  <div className="mt-1.5 text-2xl font-extrabold text-ink">
+                    <AnimatedNumber value={stats.streak} lang={lang} />
                   </div>
                   <div className="mt-0.5 text-[11px] font-semibold text-ink/70">
                     {t.days}
                   </div>
-                </div>
+                </motion.div>
               </div>
 
               {/* Active Goals Ledger (AMDesignPro hairline rows + tinted symbols) */}

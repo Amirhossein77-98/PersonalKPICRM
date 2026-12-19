@@ -374,6 +374,138 @@ html.ad-reveal::view-transition-image-pair(root) {
   overflow: hidden;
 }
 
+/* Traveling sheen across filled progress bars */
+@keyframes am-meter-sheen {
+  0% {
+    transform: translateX(-140%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.am-meter-fill {
+  position: relative;
+  overflow: hidden;
+}
+
+.am-meter-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.34),
+    transparent
+  );
+  transform: translateX(-140%);
+  animation: am-meter-sheen 3.4s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+/* Living slow aura inside Liquid Orbit Hero */
+@keyframes am-hero-aura {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.am-orbit-hero {
+  background-size: 135% 135%;
+  animation: am-hero-aura 16s ease-in-out infinite;
+}
+
+/* Interactive card hover lift */
+.am-card-lift {
+  transition:
+    transform 220ms var(--am-spring),
+    box-shadow 220ms var(--am-settle),
+    border-color 180ms ease;
+}
+
+.am-card-lift:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--am-action) 38%, var(--am-hair));
+  box-shadow: 0 18px 36px -20px rgb(13 31 60 / 0.28);
+}
+
+.dark .am-card-lift:hover {
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.65);
+}
+
+/* Primary CTA subtle shine on hover */
+.am-cta-gleam {
+  position: relative;
+  overflow: hidden;
+}
+
+.am-cta-gleam::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 45%;
+  background: linear-gradient(
+    115deg,
+    transparent,
+    rgb(255 255 255 / 0.35),
+    transparent
+  );
+  transform: skewX(-18deg);
+  transition: left 520ms var(--am-settle);
+  pointer-events: none;
+}
+
+.am-cta-gleam:hover::before {
+  left: 130%;
+}
+
+/* Unlocked achievement glossy hover sweep */
+.am-badge-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.am-badge-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    transparent 32%,
+    rgb(255 255 255 / 0.28) 50%,
+    transparent 68%
+  );
+  transform: translateX(-120%);
+  transition: transform 620ms var(--am-settle);
+  pointer-events: none;
+}
+
+.am-badge-shine:hover::after {
+  transform: translateX(120%);
+}
+
+/* Check completion expanding ripple */
+@keyframes am-check-ripple {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.am-check-ripple {
+  animation: am-check-ripple 480ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

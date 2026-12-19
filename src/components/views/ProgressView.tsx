@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
   CheckCheck,
@@ -25,9 +25,12 @@ import {
 import { useGoalTree } from '../../hooks/useGoalTree';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useWorkspace } from '../../hooks/useWorkspace';
+import { hapticTick, SPRING_BOUNCE } from '../../lib/amMotion';
 import { formatDateDisplay, formatNumberLocale } from '../../lib/calendar';
 import { type ActivityDay, type BadgeStatus, getGoalTreeProgress } from '../../lib/gamification';
 import { getCategoryLabel } from '../../lib/i18n';
+import { AnimatedNumber } from '../ui/AnimatedNumber';
+import { InteractiveOrbitCard } from '../ui/InteractiveOrbitCard';
 import { CategoryIcon } from '../ui/Primitives';
 
 const BadgeIcon: React.FC<{ icon: BadgeStatus['icon']; className?: string }> = ({ icon, className }) => {
@@ -104,67 +107,65 @@ export const ProgressView: React.FC = () => {
     <div className="space-y-5">
       <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">{t.navProgress}</h1>
 
-      {/* AMDesignPro Botanical Orbit Level Hero */}
-      <section className="am-orbit-hero rounded-[32px] p-6 sm:p-7 space-y-5">
+      {/* Interactive Liquid Orbit Level Hero */}
+      <InteractiveOrbitCard className="rounded-[32px] p-6 sm:p-7 space-y-5">
         <div className="flex items-center gap-4 sm:gap-5">
-          <div className="h-[72px] w-[72px] rounded-full am-orbit-glass flex flex-col items-center justify-center shrink-0">
+          <motion.div
+            whileHover={{ scale: 1.07, rotate: 4 }}
+            transition={SPRING_BOUNCE}
+            className="h-[72px] w-[72px] rounded-full am-orbit-glass flex flex-col items-center justify-center shrink-0 cursor-default"
+          >
             <span className="text-[10px] font-semibold text-white/75">{t.levelLabel}</span>
-            <span className="text-3xl font-extrabold text-white leading-none tabular-nums">
-              {formatNumberLocale(stats.level.level, lang, 0)}
+            <span className="text-3xl font-extrabold text-white leading-none">
+              <AnimatedNumber value={stats.level.level} lang={lang} />
             </span>
-          </div>
+          </motion.div>
           <div className="flex-1 min-w-0">
-            <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">
-              {formatNumberLocale(stats.totalXp, lang, 0)} {t.xpLabel}
+            <div className="text-xl sm:text-2xl font-extrabold text-white">
+              <AnimatedNumber value={stats.totalXp} lang={lang} /> {t.xpLabel}
             </div>
             <div className="mt-2.5 h-3 w-full rounded-full bg-white/16 overflow-hidden">
               <motion.div
-                className="h-full rounded-full"
+                className="h-full rounded-full am-meter-fill"
                 style={{ background: 'linear-gradient(90deg, #fd9966, #7cc4ff)' }}
                 initial={{ width: 0 }}
                 animate={{ width: `${stats.level.progressPct}%` }}
-                transition={{ duration: 0.46, ease: [0.2, 0.85, 0.22, 1] }}
+                transition={{ duration: 0.65, ease: [0.2, 0.85, 0.22, 1] }}
               />
             </div>
             <div className="mt-1.5 text-xs text-white/75 tabular-nums">
-              {formatNumberLocale(stats.level.currentLevelXp, lang, 0)} /{' '}
-              {formatNumberLocale(stats.level.nextLevelXp, lang, 0)} XP
+              <AnimatedNumber value={stats.level.currentLevelXp} lang={lang} /> /{' '}
+              <AnimatedNumber value={stats.level.nextLevelXp} lang={lang} /> XP
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-4 border-t border-white/15">
-          <div className="rounded-[20px] am-orbit-glass p-3.5">
-            <div className="text-[11px] text-white/75">{t.statsTasksDone}</div>
-            <div className="mt-1 text-xl font-extrabold tabular-nums text-white">
-              {formatNumberLocale(stats.completedTasks, lang, 0)}
-            </div>
-          </div>
-          <div className="rounded-[20px] am-orbit-glass p-3.5">
-            <div className="text-[11px] text-white/75">{t.statsSprintsDone}</div>
-            <div className="mt-1 text-xl font-extrabold tabular-nums text-[#7cc4ff]">
-              {formatNumberLocale(stats.completedSprints, lang, 0)}
-            </div>
-          </div>
-          <div className="rounded-[20px] am-orbit-glass p-3.5">
-            <div className="text-[11px] text-white/75">{t.statsGoalsDone}</div>
-            <div className="mt-1 text-xl font-extrabold tabular-nums text-[#ffd2a8]">
-              {formatNumberLocale(stats.completedGoals, lang, 0)}
-            </div>
-          </div>
-          <div className="rounded-[20px] am-orbit-glass p-3.5">
-            <div className="text-[11px] text-white/75">{t.statsStreak}</div>
-            <div className="mt-1 text-xl font-extrabold tabular-nums text-[#ffb98a]">
-              {formatNumberLocale(stats.streak, lang, 0)} {t.days}
-            </div>
-          </div>
-          <div className="rounded-[20px] am-orbit-glass p-3.5">
-            <div className="text-[11px] text-white/75">{t.onTimeRateLabel}</div>
-            <div className="mt-1 text-xl font-extrabold tabular-nums text-white">
-              {formatNumberLocale(stats.onTimeRate, lang, 0)}%
-            </div>
-          </div>
-          <div className="rounded-[20px] am-orbit-glass p-3.5">
+          {[
+            { label: t.statsTasksDone, val: stats.completedTasks, cls: 'text-white', suffix: '' },
+            { label: t.statsSprintsDone, val: stats.completedSprints, cls: 'text-[#7cc4ff]', suffix: '' },
+            { label: t.statsGoalsDone, val: stats.completedGoals, cls: 'text-[#ffd2a8]', suffix: '' },
+            { label: t.statsStreak, val: stats.streak, cls: 'text-[#ffb98a]', suffix: ` ${t.days}` },
+            { label: t.onTimeRateLabel, val: stats.onTimeRate, cls: 'text-white', suffix: '%' },
+          ].map((tile) => (
+            <motion.div
+              key={tile.label}
+              whileHover={{ y: -2, scale: 1.03 }}
+              transition={SPRING_BOUNCE}
+              className="rounded-[20px] am-orbit-glass p-3.5 cursor-default"
+            >
+              <div className="text-[11px] text-white/75">{tile.label}</div>
+              <div className={`mt-1 text-xl font-extrabold ${tile.cls}`}>
+                <AnimatedNumber value={tile.val} lang={lang} />
+                {tile.suffix}
+              </div>
+            </motion.div>
+          ))}
+          <motion.div
+            whileHover={{ y: -2, scale: 1.03 }}
+            transition={SPRING_BOUNCE}
+            className="rounded-[20px] am-orbit-glass p-3.5 cursor-default"
+          >
             <div className="text-[11px] text-white/75">{t.vsLastWeekLabel}</div>
             <div
               className={`mt-1 text-xl font-extrabold tabular-nums inline-flex items-center gap-1 ${
@@ -174,12 +175,12 @@ export const ProgressView: React.FC = () => {
               {weekDelta >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
               <span>
                 {weekDelta >= 0 ? '+' : ''}
-                {formatNumberLocale(weekDeltaPct, lang, 0)}%
+                <AnimatedNumber value={weekDeltaPct} lang={lang} />%
               </span>
             </div>
-          </div>
+          </motion.div>
         </div>
-      </section>
+      </InteractiveOrbitCard>
 
       {/* 12-Week Activity Heatmap */}
       <section className="rounded-[28px] surface-card p-5 sm:p-6 space-y-4">
@@ -203,12 +204,19 @@ export const ProgressView: React.FC = () => {
                 {week.map((day) => {
                   const active = selectedDay?.dateKey === day.dateKey;
                   return (
-                    <button
+                    <motion.button
                       key={day.dateKey}
                       type="button"
-                      onClick={() => setSelectedDay(day)}
+                      whileHover={{ scale: 1.24, zIndex: 5 }}
+                      whileTap={{ scale: 0.9 }}
+                      transition={SPRING_BOUNCE}
+                      onMouseEnter={() => setSelectedDay(day)}
+                      onClick={() => {
+                        hapticTick(6);
+                        setSelectedDay(day);
+                      }}
                       title={`${formatDateDisplay(day.dateKey, lang, 'short')}: ${day.count} / ${day.xp} XP`}
-                      className={`h-4 w-4 sm:h-[18px] sm:w-[18px] rounded-[5px] border transition-transform hover:scale-110 ${heatLevelClass(day.xp)} ${
+                      className={`h-4 w-4 sm:h-[18px] sm:w-[18px] rounded-[5px] border ${heatLevelClass(day.xp)} ${
                         active ? 'ring-2 ring-ink ring-offset-1 ring-offset-surface' : ''
                       }`}
                     />
@@ -219,20 +227,36 @@ export const ProgressView: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-full bg-elevated/65 px-4 py-2 text-xs text-ink-secondary flex items-center justify-between gap-2">
-          {selectedDay ? (
-            <>
-              <span className="font-semibold text-ink">
-                {formatDateDisplay(selectedDay.dateKey, lang, 'full')}
-              </span>
-              <span className="tabular-nums">
-                {formatNumberLocale(selectedDay.count, lang, 0)} {t.task} ·{' '}
-                {formatNumberLocale(selectedDay.xp, lang, 0)} XP
-              </span>
-            </>
-          ) : (
-            <span className="text-ink-muted">{t.heatmapEmptyHint}</span>
-          )}
+        <div className="rounded-full bg-elevated/65 px-4 py-2 text-xs text-ink-secondary overflow-hidden min-h-[34px] flex items-center">
+          <AnimatePresence mode="wait" initial={false}>
+            {selectedDay ? (
+              <motion.div
+                key={selectedDay.dateKey}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14 }}
+                className="w-full flex items-center justify-between gap-2"
+              >
+                <span className="font-semibold text-ink">
+                  {formatDateDisplay(selectedDay.dateKey, lang, 'full')}
+                </span>
+                <span className="tabular-nums">
+                  {formatNumberLocale(selectedDay.count, lang, 0)} {t.task} ·{' '}
+                  {formatNumberLocale(selectedDay.xp, lang, 0)} XP
+                </span>
+              </motion.div>
+            ) : (
+              <motion.span
+                key="hint"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-ink-muted"
+              >
+                {t.heatmapEmptyHint}
+              </motion.span>
+            )}
+          </AnimatePresence>
         </div>
       </section>
 
@@ -306,12 +330,16 @@ export const ProgressView: React.FC = () => {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {stats.badges.map((badge) => (
-            <div
+            <motion.div
               key={badge.id}
-              className={`rounded-2xl border p-3.5 text-center space-y-2 transition-all ${
+              whileHover={badge.unlocked ? { y: -4, scale: 1.03 } : { x: [0, -2, 2, 0] }}
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_BOUNCE}
+              onClick={() => hapticTick(badge.unlocked ? 10 : 5)}
+              className={`rounded-2xl border p-3.5 text-center space-y-2 cursor-pointer transition-colors ${
                 badge.unlocked
-                  ? 'border-accent/45 bg-accent-soft/45'
-                  : 'border-line bg-elevated/40 opacity-65'
+                  ? 'am-badge-shine border-accent/45 bg-accent-soft/45 shadow-xs'
+                  : 'border-line bg-elevated/40 opacity-68'
               }`}
             >
               <div
@@ -340,7 +368,7 @@ export const ProgressView: React.FC = () => {
                     ? badge.progressTextFa
                     : badge.progressTextEn}
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </section>

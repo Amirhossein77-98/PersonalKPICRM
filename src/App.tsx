@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { SimpleEntitySheets, type SimpleSheetMode } from './components/forms/SimpleEntitySheets';
 import { AppShell } from './components/layout/AppShell';
 import { ChangelogModal, PWAUpdatePrompt } from './components/pwa/UpdateAndChangelog';
@@ -75,10 +75,10 @@ const MadarWorkspace: React.FC<MadarWorkspaceProps> = ({ onOpenChangelog }) => {
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: 12, scale: 0.988 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.992 }}
+            transition={{ duration: 0.24, ease: [0.2, 0.85, 0.22, 1] }}
           >
             {activeTab === 'today' && (
               <SimpleTodayView
@@ -172,11 +172,13 @@ const AuthGate: React.FC = () => {
 export default function App() {
   return (
     <AppErrorBoundary>
-      <PreferencesProvider>
-        <AuthProvider>
-          <AuthGate />
-        </AuthProvider>
-      </PreferencesProvider>
+      <MotionConfig reducedMotion="user">
+        <PreferencesProvider>
+          <AuthProvider>
+            <AuthGate />
+          </AuthProvider>
+        </PreferencesProvider>
+      </MotionConfig>
     </AppErrorBoundary>
   );
 }
